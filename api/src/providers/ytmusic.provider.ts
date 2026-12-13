@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import YTMusic from 'ytmusic-api';
+import * as ytmusicApi from 'ytmusic-api';
 import type {
   AlbumDetail,
   AlbumSummary,
@@ -9,6 +9,8 @@ import type {
   MusicProviderAdapter,
   TrackSummary,
 } from '../shared/music.types.js';
+
+type YTMusicClient = InstanceType<typeof ytmusicApi.default>;
 
 function pickThumbnail(
   thumbnails?: Array<{ url: string; width?: number }>,
@@ -24,10 +26,10 @@ function pickThumbnail(
 @Injectable()
 export class YTMusicProvider implements MusicProviderAdapter {
   readonly name = 'ytmusic' as const;
-  private client = new YTMusic();
-  private initPromise: Promise<YTMusic> | null = null;
+  private client = new ytmusicApi.default();
+  private initPromise: Promise<YTMusicClient> | null = null;
 
-  private ensureClient(): Promise<YTMusic> {
+  private ensureClient(): Promise<YTMusicClient> {
     if (!this.initPromise) {
       this.initPromise = this.client.initialize().catch((err) => {
         this.initPromise = null;

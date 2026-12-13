@@ -171,17 +171,17 @@ replaced or when their playlist is deleted.
 
 ### Vercel monorepo project
 
-The API is deployed as an Express-backed Vercel Function. The entry point at
-[`index.js`](./index.js) initializes NestJS without opening a listening port,
-and [`vercel.json`](./vercel.json) builds the API before Vercel bundles it.
+The API is deployed with Vercel's NestJS framework preset. Vercel uses
+[`src/main.ts`](./src/main.ts) as the application entry point, while
+[`vercel.json`](./vercel.json) pins the framework preset and build command.
 Create a separate Vercel project for this workspace package and use:
 
-| Vercel setting   | Value                             |
-| ---------------- | --------------------------------- |
-| Root Directory   | `api`                             |
-| Framework Preset | Express (or let Vercel detect it) |
-| Build Command    | `pnpm build`                      |
-| Output Directory | Leave blank                       |
+| Vercel setting   | Value        |
+| ---------------- | ------------ |
+| Root Directory   | `api`        |
+| Framework Preset | NestJS       |
+| Build Command    | `pnpm build` |
+| Output Directory | Leave blank  |
 
 The project root is the API package, so the build command runs its NestJS
 production build. Vercel serves the Nest routes under `/api/v1`. The public

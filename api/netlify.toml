@@ -1,0 +1,23 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "pnpm build"
+  functions = "netlify/functions"
+  publish = "dist"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["dist/**"]
+  external_node_modules = [
+    "@nestjs/microservices",
+    "@nestjs/websockets",
+    "class-transformer",
+    "class-validator",
+    "@fastify/static"
+  ]
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true

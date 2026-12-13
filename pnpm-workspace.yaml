@@ -1,0 +1,9 @@
+packages:
+  - "web"
+  - "api"
+
+allowBuilds:
+  core-js: false
+  esbuild: true
+  sharp: false
+  unrs-resolver: false

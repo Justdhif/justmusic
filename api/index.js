@@ -1,7 +1,10 @@
-import 'express';
+import express from 'express';
 import { createApp } from './dist/bootstrap.js';
 
-const app = await createApp();
-await app.init();
+const nestApp = await createApp();
+await nestApp.init();
 
-export default app.getHttpAdapter().getInstance();
+const app = express();
+app.use(nestApp.getHttpAdapter().getInstance());
+
+export default app;

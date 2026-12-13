@@ -15,12 +15,20 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('should return API status and the health endpoint', () => {
+      expect(appController.getHello()).toEqual({
+        message: 'Hello World!',
+        service: 'api',
+        status: 'ok',
+        health: '/api/v1/health',
+      });
     });
 
     it('should return health status', () => {
-      expect(appController.getHealth()).toEqual({ status: 'ok', service: 'api' });
+      expect(appController.getHealth()).toEqual({
+        status: 'ok',
+        service: 'api',
+      });
     });
   });
 });

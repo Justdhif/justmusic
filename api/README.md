@@ -184,8 +184,9 @@ Create a separate Vercel project for this workspace package and use:
 | Output Directory | Leave blank                       |
 
 The project root is the API package, so the build command runs its NestJS
-production build. Vercel serves the Nest routes under `/api/v1`; for example,
-the health check is `GET /api/v1/health`.
+production build. Vercel serves the Nest routes under `/api/v1`. The public
+root route `GET /api/v1/` returns basic API status; the health check is
+`GET /api/v1/health`.
 
 Add the API environment variables in the Vercel project's Settings under
 Environment Variables. Do not upload `api/.env`. Set `DATABASE_URL`,

@@ -168,3 +168,29 @@ replaced or when their playlist is deleted.
 - Apply required database migrations before directing traffic to the API.
 - Set `CORS_ORIGIN` to the deployed web app's exact origin.
 - Configure Neon Auth and, if uploads are enabled, Neon Object Storage.
+
+### Netlify monorepo site
+
+The API is exposed through a Netlify Function configured in
+[`netlify.toml`](./netlify.toml). For a separate Netlify site targeting this
+workspace package, use:
+
+| Netlify setting           | Value                                |
+| ------------------------- | ------------------------------------ |
+| Project/package directory | `api`                                |
+| Base directory            | Repository root (leave the default)  |
+| Build command             | `pnpm --filter @justmusic/api build` |
+| Publish directory         | `api/dist`                           |
+| Functions directory       | `api/netlify/functions`              |
+
+These paths are relative to the repository-root base directory. The checked-in
+`netlify.toml` contains the same settings. Netlify Functions receive
+environment variables from the Netlify site configuration; do not upload
+`api/.env`. Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, and `CORS_ORIGIN` for the
+API site. Add the `AWS_*` variables for storage, and
+`COFLYN_SCRAPR_ENABLED=true` if Spotify playlist previews are needed. `PORT` is
+not required for the serverless function. Configure the web app's
+`NEXT_PUBLIC_API_URL` separately with the deployed API URL and `/api/v1` suffix.
+
+See Netlify's guides for [monorepos](https://docs.netlify.com/build/configure-builds/monorepos/)
+and [Functions](https://docs.netlify.com/build/functions/overview/).

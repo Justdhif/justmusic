@@ -1,13 +1,13 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "pnpm build"
-  functions = "netlify/functions"
-  publish = "dist"
+  command = "pnpm --filter @justmusic/api build"
+  functions = "api/netlify/functions"
+  publish = "api/dist"
 
 [functions]
   node_bundler = "esbuild"
-  included_files = ["dist/**"]
+  included_files = ["api/dist/**"]
   external_node_modules = [
     "@nestjs/microservices",
     "@nestjs/websockets",

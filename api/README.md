@@ -169,28 +169,35 @@ replaced or when their playlist is deleted.
 - Set `CORS_ORIGIN` to the deployed web app's exact origin.
 - Configure Neon Auth and, if uploads are enabled, Neon Object Storage.
 
-### Netlify monorepo site
+### Vercel monorepo project
 
-The API is exposed through a Netlify Function configured in
-[`netlify.toml`](./netlify.toml). For a separate Netlify site targeting this
-workspace package, use:
+The API is deployed as an Express-backed Vercel Function. The entry point at
+[`index.js`](./index.js) initializes NestJS without opening a listening port,
+and [`vercel.json`](./vercel.json) builds the API before Vercel bundles it.
+Create a separate Vercel project for this workspace package and use:
 
-| Netlify setting           | Value                                |
-| ------------------------- | ------------------------------------ |
-| Project/package directory | `api`                                |
-| Base directory            | Repository root (leave the default)  |
-| Build command             | `pnpm --filter @justmusic/api build` |
-| Publish directory         | `api/dist`                           |
-| Functions directory       | `api/netlify/functions`              |
+| Vercel setting   | Value                             |
+| ---------------- | --------------------------------- |
+| Root Directory   | `api`                             |
+| Framework Preset | Express (or let Vercel detect it) |
+| Build Command    | `pnpm build`                      |
+| Output Directory | Leave blank                       |
 
-These paths are relative to the repository-root base directory. The checked-in
-`netlify.toml` contains the same settings. Netlify Functions receive
-environment variables from the Netlify site configuration; do not upload
-`api/.env`. Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, and `CORS_ORIGIN` for the
-API site. Add the `AWS_*` variables for storage, and
-`COFLYN_SCRAPR_ENABLED=true` if Spotify playlist previews are needed. `PORT` is
-not required for the serverless function. Configure the web app's
-`NEXT_PUBLIC_API_URL` separately with the deployed API URL and `/api/v1` suffix.
+The project root is the API package, so the build command runs its NestJS
+production build. Vercel serves the Nest routes under `/api/v1`; for example,
+the health check is `GET /api/v1/health`.
 
-See Netlify's guides for [monorepos](https://docs.netlify.com/build/configure-builds/monorepos/)
-and [Functions](https://docs.netlify.com/build/functions/overview/).
+Add the API environment variables in the Vercel project's Settings under
+Environment Variables. Do not upload `api/.env`. Set `DATABASE_URL`,
+`NEON_AUTH_BASE_URL`, and `CORS_ORIGIN`; add the `AWS_*` variables if storage
+uploads are enabled, and set `COFLYN_SCRAPR_ENABLED=true` if Spotify playlist
+previews are needed. `PORT` is only used for local development. Apply database
+migrations before directing traffic to the API.
+
+Configure the web project's `NEXT_PUBLIC_API_URL` separately to the deployed
+API URL with the `/api/v1` suffix, for example
+`https://<api-project>.vercel.app/api/v1`.
+
+See Vercel's guides for [monorepos](https://vercel.com/docs/monorepos),
+[Express](https://vercel.com/docs/frameworks/backend/express), and
+[project configuration](https://vercel.com/docs/project-configuration/vercel-json).

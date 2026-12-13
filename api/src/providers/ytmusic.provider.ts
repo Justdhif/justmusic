@@ -1,6 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import * as ytmusicApi from 'ytmusic-api';
 import type {
+  AlbumDetailed,
+  AlbumFull,
+  ArtistDetailed,
+  ArtistFull,
+  PlaylistFull,
+  SongDetailed,
+  SongFull,
+  TimedLyric,
+  VideoDetailed,
+} from 'ytmusic-api';
+import type {
   AlbumDetail,
   AlbumSummary,
   ArtistDetail,
@@ -10,7 +21,22 @@ import type {
   TrackSummary,
 } from '../shared/music.types.js';
 
-type YTMusicClient = InstanceType<typeof ytmusicApi.default>;
+interface YTMusicClient {
+  initialize(): Promise<YTMusicClient>;
+  searchSongs(query: string): Promise<SongDetailed[]>;
+  searchArtists(query: string): Promise<ArtistDetailed[]>;
+  searchAlbums(query: string): Promise<AlbumDetailed[]>;
+  getSong(videoId: string): Promise<SongFull>;
+  getArtist(artistId: string): Promise<ArtistFull>;
+  getAlbum(albumId: string): Promise<AlbumFull>;
+  getPlaylist(playlistId: string): Promise<PlaylistFull>;
+  getPlaylistVideos(playlistId: string): Promise<VideoDetailed[]>;
+  getTimedLyrics(videoId: string): Promise<TimedLyric[] | null>;
+  getLyrics(videoId: string): Promise<string[] | null>;
+}
+
+// Normalize ytmusic-api's CJS/ESM export shape at the package boundary.
+const YTMusic = ytmusicApi.default as unknown as new () => YTMusicClient;
 
 function pickThumbnail(
   thumbnails?: Array<{ url: string; width?: number }>,
@@ -26,7 +52,7 @@ function pickThumbnail(
 @Injectable()
 export class YTMusicProvider implements MusicProviderAdapter {
   readonly name = 'ytmusic' as const;
-  private client = new ytmusicApi.default();
+  private client = new YTMusic();
   private initPromise: Promise<YTMusicClient> | null = null;
 
   private ensureClient(): Promise<YTMusicClient> {

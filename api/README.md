@@ -174,6 +174,8 @@ replaced or when their playlist is deleted.
 The API is deployed with Vercel's NestJS framework preset. Vercel uses
 [`src/main.ts`](./src/main.ts) as the application entry point, while
 [`vercel.json`](./vercel.json) pins the framework preset and build command.
+Keep the `NestFactory` import in this entrypoint so Vercel can detect the
+NestJS application.
 Create a separate Vercel project for this workspace package and use:
 
 | Vercel setting   | Value        |

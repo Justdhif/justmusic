@@ -1,24 +1,7 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { config as loadDotenv } from 'dotenv';
-import { NestFactory } from '@nestjs/core';
+import type { INestApplication } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
-import { AppModule, ObserveInstrument } from './app.module.js';
 
-export function loadLocalEnv() {
-  const envPath = resolve(process.cwd(), '.env');
-  if (existsSync(envPath)) {
-    loadDotenv({ path: envPath });
-  }
-}
-
-export async function createApp() {
-  loadLocalEnv();
-
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
-
+export function configureApp(app: INestApplication) {
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
@@ -32,5 +15,4 @@ export async function createApp() {
   });
 
   app.setGlobalPrefix('api/v1');
-  return app;
 }

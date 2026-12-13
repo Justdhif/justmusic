@@ -1,0 +1,3 @@
+[build]
+  command = "pnpm --filter @justmusic/web build"
+  publish = "web/.next"

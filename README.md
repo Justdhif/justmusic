@@ -26,6 +26,15 @@ Music for playable matches and saves those matched tracks.
 The application uses Neon for PostgreSQL and Auth. Neon Object Storage can be
 configured for playlist covers and profile photos.
 
+## Production deployment
+
+The web app is deployed to Netlify and the NestJS API to Vercel. Configure the
+web site using [the Netlify deployment guide](./web/README.md#deploy-to-netlify)
+and deploy the API using [the API deployment guide](./api/README.md#vercel-monorepo-project).
+Set the web app's `NEXT_PUBLIC_API_URL` to the Vercel API URL ending in
+`/api/v1`, then set the API's `CORS_ORIGIN` and Neon Auth allowed origin to the
+deployed Netlify site origin.
+
 ## Requirements
 
 - Node.js 20.9 or later

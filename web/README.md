@@ -62,6 +62,39 @@ in `public/icons/` and the service worker is `public/sw.js`. The install button
 uses the browser's native install prompt when available and provides platform
 instructions when it is not.
 
+## Deploy to Netlify
+
+The web app is a Next.js App Router application. Netlify supports it through
+its OpenNext adapter, which is automatically detected; do not add a separate
+Next.js runtime plugin. The deployment settings are in
+[`netlify.toml`](./netlify.toml).
+
+Create a separate Netlify site for this workspace package and configure:
+
+| Netlify setting   | Value                                |
+| ----------------- | ------------------------------------ |
+| Base directory    | Leave blank (repository root)        |
+| Package directory | `web`                                |
+| Build command     | `pnpm --filter @justmusic/web build` |
+| Publish directory | `web/.next`                          |
+
+These settings let Netlify use the root `pnpm-lock.yaml` while building only
+the web workspace. Set the package directory to `web` in Netlify's site
+settings.
+
+Add these variables to the Netlify site environment before building:
+
+| Variable                  | Value/purpose                               |
+| ------------------------- | ------------------------------------------- |
+| `NEXT_PUBLIC_API_URL`     | Vercel API URL ending in `/api/v1`          |
+| `NEXT_PUBLIC_APP_URL`     | Deployed Netlify site origin                |
+| `NEON_AUTH_BASE_URL`      | Neon Auth base URL                          |
+| `NEON_AUTH_COOKIE_SECRET` | Private secret for the web auth integration |
+
+After the site has a Netlify URL, set the API's `CORS_ORIGIN` to that exact
+origin and add it to the allowed origins and redirect URLs in Neon Auth. Do
+not upload `web/.env.local`; configure environment variables in Netlify.
+
 ## Package scripts
 
 | Command                                  | Description                             |

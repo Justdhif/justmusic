@@ -14,5 +14,13 @@ export function configureApp(app: INestApplication) {
     credentials: true,
   });
 
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/') {
+      res.json({ status: 'ok', service: 'api', health: '/api/v1/health' });
+      return;
+    }
+    next();
+  });
+
   app.setGlobalPrefix('api/v1');
 }

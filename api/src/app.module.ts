@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
@@ -18,16 +17,8 @@ import { ProfileController } from './modules/profile/profile.controller.js';
 import { ProfileService } from './modules/profile/profile.service.js';
 import { YTMusicProvider } from './providers/ytmusic.provider.js';
 
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
-
 @Module({
-  imports: [
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'api',
-    }),
-  ],
+  imports: [],
   controllers: [
     AppController,
     MusicController,

@@ -2,7 +2,7 @@ import { config as loadDotenv } from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import { AppModule } from './app.module.js';
 import { configureApp } from './bootstrap.js';
 
 loadDotenv({
@@ -10,9 +10,7 @@ loadDotenv({
 });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
+  const app = await NestFactory.create(AppModule);
   configureApp(app);
   const defaultPort = process.env.VERCEL ? 3000 : 3001;
   await app.listen(process.env.PORT ?? defaultPort);

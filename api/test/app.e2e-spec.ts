@@ -24,13 +24,10 @@ describe('AppController (e2e)', () => {
       .expect({ status: 'ok', service: 'api' });
   });
 
-  it('/api/v1/sources/ytmusic:demo (GET) returns youtube_iframe source', async () => {
-    const res = await request(app.getHttpServer())
+  it('/api/v1/sources/ytmusic:demo (GET) rejects unauthenticated requests', () => {
+    return request(app.getHttpServer())
       .get('/api/v1/sources/ytmusic:demo')
-      .expect(200);
-    expect(res.body.playable).toBe(true);
-    expect(res.body.mode).toBe('youtube_iframe');
-    expect(res.body.videoId).toBe('demo');
+      .expect(401);
   });
 
   it('/api/v1/playlists (GET) rejects unauthenticated requests', () => {

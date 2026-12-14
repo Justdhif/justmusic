@@ -6,9 +6,10 @@
   "scripts": {
     "dev:web": "pnpm --filter @justmusic/web dev",
     "dev:api": "pnpm --filter @justmusic/api start:dev",
+    "dev:api:express": "pnpm --filter @justmusic/api-express dev",
     "db:fresh": "pnpm --filter @justmusic/api db:fresh",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm --filter @justmusic/api test"
+    "test": "pnpm --filter @justmusic/api --filter @justmusic/api-express test"
   }
 }

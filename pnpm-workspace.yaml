@@ -1,6 +1,7 @@
 packages:
   - "web"
   - "api"
+  - "api-express"
 
 allowBuilds:
   core-js: false

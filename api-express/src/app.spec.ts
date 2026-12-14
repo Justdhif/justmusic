@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createApp } from './app.js';
+import vercelApp, { createApp } from './app.js';
 
 describe('Express API', () => {
   const app = createApp();
@@ -10,6 +10,12 @@ describe('Express API', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok', service: 'api' });
+  });
+
+  it('exports the Express app as the Vercel entrypoint', async () => {
+    const response = await request(vercelApp).get('/api/v1/health');
+
+    expect(response.status).toBe(200);
   });
 
   it('requires a bearer token for feature endpoints', async () => {

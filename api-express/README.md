@@ -80,8 +80,8 @@ Auth.
 - `infrastructure/` contains Neon/Drizzle persistence, YouTube Music, and
   object storage; `src/container.ts` composes their application services.
 - `interfaces/http/` contains Express routers and HTTP middleware.
-- `api/index.ts` adapts the Express app to a Vercel Node function; `src/server.ts`
-  is the local server entry point.
+- `src/app.ts` exports the Express app for Vercel; `src/server.ts` is the local
+  server entry point.
 
 The database schema and SQL migrations are mirrored from `api/src/database`.
 Apply the migrations in `api-express/src/infrastructure/database/migrations`
@@ -95,15 +95,18 @@ Create a separate Vercel project for this workspace package:
 | Vercel setting | Value |
 | --- | --- |
 | Root Directory | `api-express` |
-| Framework Preset | Other |
+| Framework Preset | Express (auto-detected) |
 | Build Command | `pnpm build` |
 | Output Directory | Leave blank |
 
-The package's `vercel.json` rewrites requests to the `api/index.ts` function.
-Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, and `CORS_ORIGIN` in Vercel project
-environment variables; configure `AWS_*` variables if storage uploads are
-enabled. Do not upload `.env`. Apply required database migrations before
-directing traffic to this API.
+Vercel serves the default Express app exported from `src/app.ts`; no custom
+rewrite or API function wrapper is needed. Make sure the project's Root
+Directory is `api-express`, not the repository root, otherwise Vercel searches
+the wrong directory for the Express entry point. Set `DATABASE_URL`,
+`NEON_AUTH_BASE_URL`, and `CORS_ORIGIN` in Vercel project environment
+variables; configure `AWS_*` variables if storage uploads are enabled. Do not
+upload `.env`. Apply required database migrations before directing traffic to
+this API.
 
 Set the web project's `NEXT_PUBLIC_API_URL` to the deployed URL ending in
 `/api/v1`, for example `https://<project>.vercel.app/api/v1`.

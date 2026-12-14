@@ -98,3 +98,6 @@ const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
     error: 'Internal Server Error',
   });
 };
+
+const app = createApp();
+export default app;

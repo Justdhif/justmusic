@@ -14,6 +14,7 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
   configureApp(app);
-  await app.listen(process.env.PORT ?? 3001);
+  const defaultPort = process.env.VERCEL ? 3000 : 3001;
+  await app.listen(process.env.PORT ?? defaultPort);
 }
 await bootstrap();

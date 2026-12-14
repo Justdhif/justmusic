@@ -1,22 +1,24 @@
+import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { ExpressAdapter } from '@nestjs/platform-express';
-import express, { type Express } from 'express';
+import type { Request, Response } from 'express';
 import { AppModule } from '../dist/app.module.js';
 import { configureApp } from '../dist/bootstrap.js';
 
-let cachedExpressApp: Express | null = null;
-let initPromise: Promise<Express> | null = null;
+type ExpressHandler = (req: Request, res: Response) => unknown;
 
-async function getServer(): Promise<Express> {
-  if (cachedExpressApp) return cachedExpressApp;
+let cachedHandler: ExpressHandler | null = null;
+let initPromise: Promise<ExpressHandler> | null = null;
+
+async function getServer(): Promise<ExpressHandler> {
+  if (cachedHandler) return cachedHandler;
   if (!initPromise) {
     initPromise = (async () => {
-      const expressApp = express();
-      const app = await NestFactory.create(AppModule, new ExpressAdapter(expressApp));
+      const app = await NestFactory.create(AppModule);
       configureApp(app);
       await app.init();
-      cachedExpressApp = expressApp;
-      return expressApp;
+      const instance = app.getHttpAdapter().getInstance() as ExpressHandler;
+      cachedHandler = instance;
+      return instance;
     })().catch((err) => {
       initPromise = null;
       throw err;
@@ -25,7 +27,7 @@ async function getServer(): Promise<Express> {
   return initPromise;
 }
 
-export default async function handler(req: express.Request, res: express.Response) {
+export default async function handler(req: Request, res: Response) {
   const server = await getServer();
   return server(req, res);
 }

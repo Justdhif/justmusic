@@ -28,12 +28,12 @@ configured for playlist covers and profile photos.
 
 ## Production deployment
 
-The web app is deployed to Netlify and the NestJS API to Vercel. Configure the
-web site using [the Netlify deployment guide](./web/README.md#deploy-to-netlify)
+The web app and NestJS API are deployed as separate Vercel projects. Configure
+the web project using [the Vercel deployment guide](./web/README.md#deploy-to-vercel)
 and deploy the API using [the API deployment guide](./api/README.md#vercel-monorepo-project).
-Set the web app's `NEXT_PUBLIC_API_URL` to the Vercel API URL ending in
+Set the web app's `NEXT_PUBLIC_API_URL` to the API's Vercel URL ending in
 `/api/v1`, then set the API's `CORS_ORIGIN` and Neon Auth allowed origin to the
-deployed Netlify site origin.
+deployed web app origin.
 
 ## Requirements
 

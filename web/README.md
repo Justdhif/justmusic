@@ -62,38 +62,38 @@ in `public/icons/` and the service worker is `public/sw.js`. The install button
 uses the browser's native install prompt when available and provides platform
 instructions when it is not.
 
-## Deploy to Netlify
+## Deploy to Vercel
 
-The web app is a Next.js App Router application. Netlify supports it through
-its OpenNext adapter, which is automatically detected; do not add a separate
-Next.js runtime plugin. The deployment settings are in
-[`netlify.toml`](./netlify.toml).
+The web app is a Next.js App Router application. Create a separate Vercel
+project for the web workspace, alongside the API project, and configure:
 
-Create a separate Netlify site for this workspace package and configure:
+| Vercel setting   | Value       |
+| ---------------- | ----------- |
+| Root Directory   | `web`       |
+| Framework Preset | Next.js     |
+| Build Command    | `pnpm build` |
+| Output Directory | Leave blank |
 
-| Netlify setting   | Value                                |
-| ----------------- | ------------------------------------ |
-| Base directory    | Leave blank (repository root)        |
-| Package directory | `web`                                |
-| Build command     | `pnpm --filter @justmusic/web build` |
-| Publish directory | `web/.next`                          |
+Vercel detects Next.js automatically. The `web` root directory selects this
+workspace package while Vercel uses the repository's pnpm workspace and lock
+file.
 
-These settings let Netlify use the root `pnpm-lock.yaml` while building only
-the web workspace. Set the package directory to `web` in Netlify's site
-settings.
+Add these variables to the Vercel web project's Production environment (and
+Preview environments if you use preview deployments):
 
-Add these variables to the Netlify site environment before building:
+| Variable                  | Value/purpose                          |
+| ------------------------- | -------------------------------------- |
+| `NEXT_PUBLIC_API_URL`     | API Vercel URL ending in `/api/v1`     |
+| `NEXT_PUBLIC_APP_URL`     | Deployed web app origin                |
+| `NEON_AUTH_BASE_URL`      | Neon Auth base URL                     |
+| `NEON_AUTH_COOKIE_SECRET` | Private secret, at least 32 characters |
 
-| Variable                  | Value/purpose                               |
-| ------------------------- | ------------------------------------------- |
-| `NEXT_PUBLIC_API_URL`     | Vercel API URL ending in `/api/v1`          |
-| `NEXT_PUBLIC_APP_URL`     | Deployed Netlify site origin                |
-| `NEON_AUTH_BASE_URL`      | Neon Auth base URL                          |
-| `NEON_AUTH_COOKIE_SECRET` | Private secret for the web auth integration |
-
-After the site has a Netlify URL, set the API's `CORS_ORIGIN` to that exact
-origin and add it to the allowed origins and redirect URLs in Neon Auth. Do
-not upload `web/.env.local`; configure environment variables in Netlify.
+After assigning the web project's production domain, set the API project's
+`CORS_ORIGIN` to that exact origin and add the origin to Neon Auth's allowed
+origins and redirect URLs. Do not include a trailing slash in the origin.
+Configure Google OAuth's redirect URI using the callback URL shown by Neon
+Auth. Do not upload `web/.env.local`; configure environment variables in
+Vercel.
 
 ## Package scripts
 

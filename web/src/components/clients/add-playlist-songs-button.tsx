@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListPlus, Search } from "lucide-react";
 import { Artwork } from "@/components/ui/artwork";
+import { TextInput } from "@/components/ui/text-input";
 import { formatDuration, musicApi } from "@/lib/api-client";
 import { libraryClient } from "@/lib/library-client";
 import type { TrackSummary } from "@/types/music";
@@ -170,23 +171,18 @@ export function AddPlaylistSongsButton({
                 .
               </p>
             </div>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-                aria-hidden="true"
-              />
-              <label htmlFor={searchInputId} className="sr-only">
-                Cari lagu
-              </label>
-              <input
-                id={searchInputId}
-                type="search"
-                value={searchText}
-                onChange={(event) => setSearchText(event.target.value)}
-                placeholder="Cari judul lagu atau artis..."
-                className="min-h-11 w-full rounded-xl border border-border/70 bg-background py-2 pl-10 pr-3 text-sm text-foreground placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              />
-            </div>
+            <label htmlFor={searchInputId} className="sr-only">
+              Cari lagu
+            </label>
+            <TextInput
+              id={searchInputId}
+              type="search"
+              icon={<Search className="h-4 w-4" />}
+              value={searchText}
+              onChange={(event) => setSearchText(event.target.value)}
+              placeholder="Cari judul lagu atau artis..."
+              className="min-h-11"
+            />
           </div>
 
           <div className="min-h-40 flex-1 overflow-y-auto p-3">

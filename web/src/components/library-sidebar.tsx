@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Artwork } from "./ui/artwork";
+import { TextInput } from "./ui/text-input";
 import { PlaylistCover } from "./ui/playlist-cover";
 import { OverlayScrollArea } from "./ui/overlay-scroll-area";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -305,17 +306,14 @@ export function LibrarySidebar() {
 
         <div className="relative flex items-center gap-2" ref={menuRef}>
           <div className="relative min-w-0 flex-1">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
-              aria-hidden="true"
-            />
-            <input
+            <TextInput
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search in Your Library"
               aria-label="Search in Your Library"
-              className="w-full rounded-md bg-surface-muted/80 py-1.5 pl-8 pr-7 text-xs text-foreground placeholder:text-muted transition-colors focus:bg-surface-muted focus:outline-none focus:ring-1 focus:ring-border"
+              icon={<Search className="h-3.5 w-3.5" />}
+              className="min-h-9 pr-7 text-xs"
             />
             {query && (
               <button

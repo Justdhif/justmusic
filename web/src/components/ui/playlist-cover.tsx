@@ -8,6 +8,7 @@ interface PlaylistCoverProps {
   artworkUrls?: Array<string | null>;
   name: string;
   className?: string;
+  edgeToEdge?: boolean;
 }
 
 export function PlaylistCover({
@@ -15,8 +16,10 @@ export function PlaylistCover({
   artworkUrls = [],
   name,
   className = "h-16 w-16",
+  edgeToEdge = false,
 }: PlaylistCoverProps) {
   const artworks = artworkUrls.filter((url): url is string => Boolean(url)).slice(0, 4);
+  const shapeClass = edgeToEdge ? "rounded-l-xl rounded-r-none" : "rounded-xl";
 
   if (coverUrl) {
     return (
@@ -24,7 +27,7 @@ export function PlaylistCover({
         src={coverUrl}
         alt={`${name} thumbnail`}
         kind="album"
-        className={`rounded-xl ${className}`}
+        className={`${shapeClass} ${className}`}
       />
     );
   }
@@ -34,7 +37,7 @@ export function PlaylistCover({
       <span
         role="img"
         aria-label={`${name} thumbnail`}
-        className={`flex shrink-0 items-center justify-center rounded-xl bg-primary text-accent ${className}`}
+        className={`flex shrink-0 items-center justify-center ${shapeClass} bg-primary text-accent ${className}`}
       >
         <ImagePlus className="h-6 w-6" aria-hidden="true" />
       </span>
@@ -45,7 +48,7 @@ export function PlaylistCover({
     <span
       role="img"
       aria-label={`${name} thumbnail made from ${artworks.length} song cover${artworks.length === 1 ? "" : "s"}`}
-      className={`grid shrink-0 overflow-hidden rounded-xl bg-primary ${
+      className={`grid shrink-0 overflow-hidden ${shapeClass} bg-primary ${
         artworks.length === 1 ? "grid-cols-1" : "grid-cols-2"
       } ${className}`}
     >

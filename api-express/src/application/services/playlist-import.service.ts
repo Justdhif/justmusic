@@ -93,6 +93,18 @@ export function parseSpotifyScraprPlaylist(response: unknown) {
   };
 }
 
+export function parseSpotifyPlaylistCover(html: string) {
+  const imageTag = html
+    .match(/<meta\b[^>]*>/gi)
+    ?.find((tag) => /\bproperty\s*=\s*["']og:image["']/i.test(tag));
+  const imageUrl = imageTag?.match(/\bcontent\s*=\s*["']([^"']+)["']/i)?.[1];
+  const parsedUrl = z.string().url().safeParse(imageUrl);
+  if (!parsedUrl.success || new URL(parsedUrl.data).protocol !== 'https:') {
+    return undefined;
+  }
+  return parsedUrl.data;
+}
+
 function normalizedWords(value: string) {
   return value
     .normalize('NFKD')
@@ -273,7 +285,30 @@ export class PlaylistImportService {
         'Coflyn Scrapr could not reach its Spotify metadata provider.',
       );
     }
-    return parseSpotifyScraprPlaylist(response);
+    const playlist = parseSpotifyScraprPlaylist(response);
+    let coverUrl: string | undefined;
+    try {
+      coverUrl = await this.fetchSpotifyPlaylistCover(playlistId);
+    } catch (error) {
+      console.warn('Could not fetch Spotify playlist cover.', error);
+    }
+    return { ...playlist, coverUrl };
+  }
+
+  private async fetchSpotifyPlaylistCover(playlistId: string) {
+    const response = await fetch(
+      `https://open.spotify.com/playlist/${encodeURIComponent(playlistId)}`,
+      {
+        headers: { Accept: 'text/html' },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!response.ok) {
+      throw new BadGatewayException(
+        'Spotify could not load the playlist cover.',
+      );
+    }
+    return parseSpotifyPlaylistCover(await response.text());
   }
 
   private async matchSpotifyTracks(tracks: SpotifyMetadataTrack[]) {

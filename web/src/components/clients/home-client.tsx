@@ -1,20 +1,149 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { History, ListMusic, Play, Sparkles } from "lucide-react";
-import { Artwork } from "@/components/ui/artwork";
+import { ChevronLeft, ChevronRight, History, ListMusic, Sparkles } from "lucide-react";
+import { MediaItem } from "@/components/ui/media-item";
 import { EmptyState, ErrorState } from "@/components/ui/state-box";
 import { formatDuration, musicApi } from "@/lib/api-client";
 import { libraryClient, trackFromHistory } from "@/lib/library-client";
-import { PlaylistCover } from "@/components/ui/playlist-cover";
 import { usePlayerStore } from "@/stores/player-store";
+import type { TrackSummary } from "@/types/music";
 
 const HOME_WORDMARK = String.raw`       ____  _______________  _____  _______ __________
       / / / / / ___/_  __/  |/  / / / / ___//  _/ ____/
  __  / / / / /\__ \ / / / /|_/ / / / /\__ \ / // /
 / /_/ / /_/ /___/ // / / /  / / /_/ /___/ // // /___
 \____/\____//____//_/ /_/  /_/\____//____/___/\____/`;
+
+function splitPages(tracks: TrackSummary[], pageSize: number) {
+  const pages: TrackSummary[][] = [];
+  for (let index = 0; index < tracks.length; index += pageSize) {
+    pages.push(tracks.slice(index, index + pageSize));
+  }
+  return pages;
+}
+
+function TopSongsCarousel({
+  tracks,
+  pageSize,
+  gridClassName,
+  className = "",
+}: {
+  tracks: TrackSummary[];
+  pageSize: number;
+  gridClassName: string;
+  className?: string;
+}) {
+  const playTrack = usePlayerStore((state) => state.playTrack);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [activePage, setActivePage] = useState(0);
+  const pages = splitPages(tracks, pageSize);
+  const pageCount = pages.length;
+  const currentPage = Math.min(activePage, Math.max(0, pageCount - 1));
+
+  useEffect(() => {
+    viewportRef.current?.scrollTo({ left: 0, behavior: "auto" });
+  }, [pageCount]);
+
+  const scrollToPage = (pageIndex: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const nextPage = Math.max(0, Math.min(pageIndex, pageCount - 1));
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    setActivePage(nextPage);
+    viewport.scrollTo({
+      left: nextPage * viewport.clientWidth,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  };
+
+  return (
+    <div
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Top songs"
+      className={className}
+    >
+      <div
+        ref={viewportRef}
+        tabIndex={0}
+        onScroll={(event) => {
+          const viewport = event.currentTarget;
+          if (viewport.clientWidth === 0) return;
+          const nextPage = Math.round(
+            viewport.scrollLeft / viewport.clientWidth,
+          );
+          setActivePage((currentPage) =>
+            currentPage === nextPage ? currentPage : nextPage,
+          );
+        }}
+        className="scrollbar-hidden snap-x snap-mandatory overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <div className="flex">
+          {pages.map((page, pageIndex) => (
+            <div
+              key={pageIndex}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`Page ${pageIndex + 1} of ${pageCount}`}
+              className="w-full shrink-0 snap-start"
+            >
+              <div className={`grid gap-3 ${gridClassName}`}>
+                {page.map((track) => (
+                  <MediaItem
+                    mode="list"
+                    type="track"
+                    key={track.id}
+                    title={track.title}
+                    subtitle={track.artist}
+                    artworkUrl={track.artworkUrl}
+                    href={`/track/${encodeURIComponent(track.id)}`}
+                    onPlay={() => void playTrack(track)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 flex min-h-11 items-center justify-center">
+        {pageCount > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Previous top songs page"
+              disabled={currentPage === 0}
+              onClick={() => scrollToPage(currentPage - 1)}
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span
+              aria-live="polite"
+              className="min-w-16 text-center text-xs text-muted"
+            >
+              {currentPage + 1} / {pageCount}
+            </span>
+            <button
+              type="button"
+              aria-label="Next top songs page"
+              disabled={currentPage >= pageCount - 1}
+              onClick={() => scrollToPage(currentPage + 1)}
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function HomeClient() {
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -31,7 +160,14 @@ export function HomeClient() {
     queryFn: () => libraryClient.getPlaylists(),
   });
 
-  const tracks = [...(data?.recommended ?? []), ...(data?.trending ?? [])];
+  const topSongs = Array.from(
+    new Map(
+      [...(data?.trending ?? []), ...(data?.recommended ?? [])].map((track) => [
+        track.id,
+        track,
+      ]),
+    ).values(),
+  );
   const pinnedPlaylists = (playlistsQuery.data ?? [])
     .filter((playlist) => playlist.isPinned)
     .sort((a, b) => (a.pinOrder ?? Infinity) - (b.pinOrder ?? Infinity));
@@ -84,39 +220,30 @@ export function HomeClient() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {recentTracks.map(({ item, track }) => (
-              <button
+              <MediaItem
+                mode="list"
+                type="track"
                 key={`${track.id}-${item.historyId ?? item.timestamp}`}
-                type="button"
-                onClick={() =>
+                title={track.title}
+                subtitle={track.artist}
+                artworkUrl={track.artworkUrl}
+                href={`/track/${encodeURIComponent(track.id)}`}
+                trailingContent={
+                  item.positionSec ? (
+                    <span className="shrink-0 text-xs text-muted">
+                      {formatDuration(item.positionSec)} /{" "}
+                      {formatDuration(item.durationSec ?? undefined)}
+                    </span>
+                  ) : null
+                }
+                onPlay={() =>
                   void playTrack(track, undefined, {
                     startAt: item.positionSec ?? 0,
                     autoplay: true,
                   })
                 }
-                aria-label={`Resume ${track.title} by ${track.artist}`}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/60 bg-surface p-3.5 text-left transition-colors hover:border-secondary hover:bg-surface-muted/60"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Artwork src={track.artworkUrl} alt={track.title} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {track.title}
-                    </p>
-                    <p className="truncate text-xs text-muted">
-                      {track.artist}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2 text-muted">
-                  {item.positionSec ? (
-                    <span className="text-xs">
-                      {formatDuration(item.positionSec)} /{" "}
-                      {formatDuration(item.durationSec ?? undefined)}
-                    </span>
-                  ) : null}
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                </div>
-              </button>
+                playLabel={`Resume ${track.title} by ${track.artist}`}
+              />
             ))}
           </div>
         )}
@@ -136,7 +263,7 @@ export function HomeClient() {
             className="scrollbar-hidden flex snap-x gap-4 overflow-x-auto"
           >
             {[1, 2, 3].map((n) => (
-              <div key={n} className="w-36 shrink-0 space-y-2">
+              <div key={n} className="w-44 shrink-0 space-y-2">
                 <div className="aspect-square animate-pulse rounded-xl bg-surface-muted" />
                 <div className="h-4 animate-pulse rounded bg-surface-muted" />
                 <div className="h-3 w-2/3 animate-pulse rounded bg-surface-muted" />
@@ -162,86 +289,78 @@ export function HomeClient() {
             tabIndex={0}
           >
             {pinnedPlaylists.map((playlist) => (
-              <Link
+              <MediaItem
+                mode="card"
+                type="playlist"
                 key={playlist.id}
+                title={playlist.name}
+                subtitle={`${playlist.trackCount} ${
+                  playlist.trackCount === 1 ? "song" : "songs"
+                }`}
+                artworkUrl={playlist.coverUrl}
+                artworkUrls={playlist.artworkUrls}
                 href={`/playlist/${encodeURIComponent(playlist.id)}`}
-                className="group w-36 shrink-0 snap-start rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-              >
-                <PlaylistCover
-                  name={playlist.name}
-                  coverUrl={playlist.coverUrl}
-                  artworkUrls={playlist.artworkUrls}
-                  className="aspect-square w-full rounded-xl transition-transform group-hover:scale-[1.02]"
-                />
-                <span className="mt-2 block truncate text-sm font-medium text-foreground">
-                  {playlist.name}
-                </span>
-                <span className="block text-left text-xs text-muted">
-                  {playlist.trackCount}{" "}
-                  {playlist.trackCount === 1 ? "song" : "songs"}
-                </span>
-              </Link>
+                className="w-44 shrink-0 snap-start"
+              />
             ))}
           </div>
         )}
       </section>
 
-      <section aria-labelledby="discovery-heading" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2
-            id="discovery-heading"
-            className="text-lg font-semibold text-foreground"
-          >
-            Discover
-          </h2>
-          <Link
-            href="/library"
-            className="text-xs font-medium text-muted hover:text-foreground"
-          >
-            View library
-          </Link>
-        </div>
+      <section aria-labelledby="top-songs-heading" className="space-y-4">
+        <h2
+          id="top-songs-heading"
+          className="text-lg font-semibold text-foreground"
+        >
+          Top Songs
+        </h2>
 
         {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className="h-16 animate-pulse rounded-xl border border-border/50 bg-surface/60"
-              />
-            ))}
-          </div>
-        ) : isError || tracks.length === 0 ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-1 grid-rows-[repeat(6,4rem)] gap-3 sm:hidden"
+            >
+              {Array.from({ length: 6 }, (_, index) => (
+                <div
+                  key={index}
+                  className="h-16 animate-pulse rounded-xl border border-border/50 bg-surface/60"
+                />
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="hidden grid-cols-3 grid-rows-[repeat(3,4rem)] gap-3 sm:grid"
+            >
+              {Array.from({ length: 9 }, (_, index) => (
+                <div
+                  key={index}
+                  className="h-16 animate-pulse rounded-xl border border-border/50 bg-surface/60"
+                />
+              ))}
+            </div>
+          </>
+        ) : isError || topSongs.length === 0 ? (
           <EmptyState
             icon={Sparkles}
-            title="Discovery feed unavailable offline"
+            title="Top songs unavailable offline"
             description="Start the API server or use Search to discover tracks when online."
           />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {tracks.slice(0, 8).map((track) => (
-              <Link
-                key={track.id}
-                href={`/track/${encodeURIComponent(track.id)}`}
-                className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/60 bg-surface p-3.5 transition-colors hover:border-secondary hover:bg-surface-muted/60"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Artwork src={track.artworkUrl} alt={track.title} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {track.title}
-                    </p>
-                    <p className="truncate text-xs text-muted">
-                      {track.artist}
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 text-xs text-muted">
-                  {formatDuration(track.durationSec)}
-                </span>
-              </Link>
-            ))}
-          </div>
+          <>
+            <TopSongsCarousel
+              tracks={topSongs}
+              pageSize={6}
+              gridClassName="grid-cols-1 grid-rows-[repeat(6,4rem)]"
+              className="sm:hidden"
+            />
+            <TopSongsCarousel
+              tracks={topSongs}
+              pageSize={9}
+              gridClassName="grid-cols-3 grid-rows-[repeat(3,4rem)]"
+              className="hidden sm:block"
+            />
+          </>
         )}
       </section>
     </div>

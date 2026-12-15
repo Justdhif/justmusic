@@ -6,8 +6,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Ellipsis, Music2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { DescriptionInput } from "@/components/ui/description-input";
 import { PlaylistCover } from "@/components/ui/playlist-cover";
 import { ErrorState, LoadingState } from "@/components/ui/state-box";
+import { TextInput } from "@/components/ui/text-input";
 import { libraryClient } from "@/lib/library-client";
 
 export function PlaylistFormClient({ editing = false }: { editing?: boolean }) {
@@ -366,14 +368,13 @@ export function PlaylistFormClient({ editing = false }: { editing?: boolean }) {
               <label htmlFor="playlist-name" className="text-sm font-medium text-foreground">
                 Nama playlist
               </label>
-              <input
+              <TextInput
                 id="playlist-name"
                 required
                 maxLength={120}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Contoh: Lagu favorit"
-                className="w-full rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
             <div className="space-y-1.5 sm:flex sm:min-h-0 sm:flex-1 sm:flex-col sm:gap-1.5 sm:space-y-0">
@@ -385,14 +386,14 @@ export function PlaylistFormClient({ editing = false }: { editing?: boolean }) {
                   {description.length}/500
                 </p>
               </div>
-              <textarea
+              <DescriptionInput
                 id="playlist-description"
                 maxLength={500}
                 rows={3}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder="Ceritakan tentang playlist ini..."
-                className="w-full resize-none rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none sm:min-h-0 sm:flex-1"
+                className="sm:min-h-0 sm:flex-1"
               />
             </div>
           </div>

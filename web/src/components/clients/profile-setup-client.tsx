@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { completeProfile, getProfile } from "@/lib/profile-client";
+import { TextInput } from "@/components/ui/text-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export function ProfileSetupClient() {
@@ -109,7 +110,7 @@ export function ProfileSetupClient() {
           >
             Name
           </label>
-          <input
+          <TextInput
             id="profile-display-name"
             type="text"
             required
@@ -117,7 +118,6 @@ export function ProfileSetupClient() {
             autoComplete="name"
             value={name ?? user.name ?? ""}
             onChange={(event) => setName(event.target.value)}
-            className="w-full rounded-xl border border-border/60 bg-black/25 px-4 py-3.5 text-sm text-foreground placeholder:text-muted focus:border-accent/70 focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
         </div>
 
@@ -128,7 +128,7 @@ export function ProfileSetupClient() {
           >
             Username
           </label>
-          <input
+          <TextInput
             id="profile-username"
             type="text"
             required
@@ -142,7 +142,6 @@ export function ProfileSetupClient() {
             value={username}
             onChange={(event) => setUsername(event.target.value.toLowerCase())}
             aria-describedby="profile-username-hint"
-            className="w-full rounded-xl border border-border/60 bg-black/25 px-4 py-3.5 text-sm text-foreground placeholder:text-muted focus:border-accent/70 focus:outline-none focus:ring-2 focus:ring-accent/20"
           />
           <p id="profile-username-hint" className="text-xs text-muted">
             3–20 characters: lowercase letters, numbers, and underscores.

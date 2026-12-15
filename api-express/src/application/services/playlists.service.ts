@@ -4,7 +4,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '../../domain/errors.js';
-import { and, asc, desc, eq, inArray, max, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max, or } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getOptionalDb, type Database } from '../../infrastructure/database/index.js';
 import {
@@ -184,6 +184,7 @@ export class PlaylistsService {
       .select({
         id: songs.id,
         title: songs.title,
+        artist: songs.artist,
         artworkUrl: songs.artworkUrl,
         durationSec: songs.durationSec,
         addedAt: playlistTracks.addedAt,
@@ -349,6 +350,7 @@ export class PlaylistsService {
         missingTracks.map((track) => ({
           id: newSongIds.get(`${track.provider}:${track.externalId}`)!,
           title: track.title,
+          artist: track.artist,
           durationSec: track.durationSec,
           artworkUrl: track.artworkUrl,
         })),
@@ -485,6 +487,7 @@ export class PlaylistsService {
         .insert(songs)
         .values({
           title: input.title,
+          artist: input.artist,
           durationSec: input.durationSec,
           artworkUrl: input.artworkUrl,
         })
@@ -497,9 +500,14 @@ export class PlaylistsService {
           songId,
           provider: input.provider,
           externalId: input.externalId,
-          playable: input.provider === 'jamendo',
+          playable: input.provider === 'ytmusic' || input.provider === 'jamendo',
         })
         .onConflictDoNothing();
+    } else {
+      await db
+        .update(songs)
+        .set({ artist: input.artist })
+        .where(and(eq(songs.id, songId), isNull(songs.artist)));
     }
 
     const [existingEntry] = await db

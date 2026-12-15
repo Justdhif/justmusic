@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Edit3, Pin, Play, Trash2 } from "lucide-react";
 import { AddPlaylistSongsButton } from "@/components/clients/add-playlist-songs-button";
+import { MediaItem } from "@/components/ui/media-item";
 import { PlaylistCover } from "@/components/ui/playlist-cover";
 import { ErrorState, LoadingState } from "@/components/ui/state-box";
 import { libraryClient, type PlaylistTrackItem } from "@/lib/library-client";
@@ -17,7 +18,7 @@ function toPlayableTrack(track: PlaylistTrackItem): TrackSummary | null {
   return {
     id: `ytmusic:${track.externalId}`,
     title: track.title,
-    artist: "Unknown artist",
+    artist: track.artist || "Unknown artist",
     durationSec: track.durationSec ?? undefined,
     artworkUrl: track.artworkUrl ?? undefined,
     provider: "ytmusic",
@@ -189,51 +190,44 @@ export function PlaylistDetailClient() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+          <div className="space-y-3">
             {playlist.tracks.map((track) => {
               const playbackTrack =
                 playbackTrackByPlaylistTrackId.get(track.id) ?? null;
               return (
-                <div
+                <MediaItem
+                  mode="list"
+                  type="track"
                   key={track.id}
-                  className="flex items-center gap-3 px-3 py-2 sm:px-4"
-                >
-                  <button
-                    type="button"
-                    aria-label={`Putar ${track.title}`}
-                    disabled={!playbackTrack}
-                    onClick={() => {
-                      if (playbackTrack) {
-                        void playTrack(playbackTrack, playbackTracks);
-                      }
-                    }}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                  </button>
-                  <PlaylistCover
-                    name={track.title}
-                    coverUrl={track.artworkUrl}
-                    className="h-10 w-10 rounded-lg"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {track.title}
-                    </p>
-                    <p className="text-xs text-muted">
-                      {formatDuration(track.durationSec ?? undefined)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Hapus ${track.title} dari playlist`}
-                    disabled={removeTrack.isPending}
-                    onClick={() => removeTrack.mutate(track.id)}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-destructive disabled:opacity-50"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                  title={track.title}
+                  subtitle={
+                    <>
+                      {track.artist || "Unknown artist"}
+                      {track.durationSec
+                        ? ` · ${formatDuration(track.durationSec)}`
+                        : ""}
+                    </>
+                  }
+                  artworkUrl={track.artworkUrl}
+                  secondaryAction={
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${track.title} dari playlist`}
+                      disabled={removeTrack.isPending}
+                      onClick={() => removeTrack.mutate(track.id)}
+                      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-destructive disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  }
+                  onPlay={() => {
+                    if (playbackTrack) {
+                      void playTrack(playbackTrack, playbackTracks);
+                    }
+                  }}
+                  playDisabled={!playbackTrack}
+                  playLabel={`Putar ${track.title}`}
+                />
               );
             })}
           </div>

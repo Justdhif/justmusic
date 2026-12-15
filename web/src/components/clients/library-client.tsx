@@ -9,13 +9,15 @@ import {
   ErrorState,
   LoadingState,
 } from "@/components/ui/state-box";
-import { PlaylistCover } from "@/components/ui/playlist-cover";
-import { libraryClient } from "@/lib/library-client";
+import { MediaItem } from "@/components/ui/media-item";
+import { libraryClient, trackFromHistory } from "@/lib/library-client";
+import { usePlayerStore } from "@/stores/player-store";
 
 const TABS = ["Playlists", "Liked Songs", "History"] as const;
 
 export function LibraryClient() {
   const queryClient = useQueryClient();
+  const playTrack = usePlayerStore((state) => state.playTrack);
 
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>("Playlists");
 
@@ -34,13 +36,6 @@ export function LibraryClient() {
     queryKey: ["history"],
     queryFn: () => libraryClient.getHistory(),
     enabled: activeTab === "History",
-  });
-
-  const deletePlaylist = useMutation({
-    mutationFn: (id: string) => libraryClient.deletePlaylist(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["playlists"] });
-    },
   });
 
   const clearHistory = useMutation({
@@ -107,40 +102,19 @@ export function LibraryClient() {
               description="Create a playlist to organize your favorite tracks."
             />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap gap-4">
               {playlistsQuery.data?.map((pl) => (
-                <div
+                <MediaItem
+                  mode="card"
+                  type="playlist"
                   key={pl.id}
-                  className="flex items-center gap-3 rounded-2xl border border-border/60 bg-surface p-3"
-                >
-                  <Link
-                    href={`/playlist/${encodeURIComponent(pl.id)}`}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left"
-                  >
-                    <PlaylistCover
-                      name={pl.name}
-                      coverUrl={pl.coverUrl}
-                      artworkUrls={pl.artworkUrls}
-                      className="h-12 w-12"
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {pl.name}
-                      </span>
-                      <span className="block text-xs text-muted">
-                        {pl.trackCount} tracks
-                      </span>
-                    </span>
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${pl.name}`}
-                    onClick={() => deletePlaylist.mutate(pl.id)}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted hover:bg-surface-muted hover:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                  title={pl.name}
+                  subtitle={`${pl.trackCount} tracks`}
+                  artworkUrl={pl.coverUrl}
+                  artworkUrls={pl.artworkUrls}
+                  href={`/playlist/${encodeURIComponent(pl.id)}`}
+                  className="w-44 shrink-0"
+                />
               ))}
             </div>
           )}
@@ -152,27 +126,26 @@ export function LibraryClient() {
           {(likesQuery.data?.length ?? 0) === 0 ? (
             <EmptyState icon={Heart} title="No liked songs yet" />
           ) : (
-            <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-surface">
+            <div className="space-y-3">
               {likesQuery.data?.map((item) => {
                 const routeId =
                   item.provider && item.externalId
                     ? `${item.provider}:${item.externalId}`
                     : item.id;
+                const track = trackFromHistory(item);
                 return (
-                  <Link
+                  <MediaItem
+                    mode="list"
+                    type="track"
                     key={item.id}
+                    title={item.title}
+                    subtitle={item.artist || ""}
+                    artworkUrl={item.artworkUrl}
                     href={`/track/${encodeURIComponent(routeId)}`}
-                    className="flex items-center justify-between px-4 py-3 hover:bg-surface-muted/60"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {item.title}
-                      </p>
-                      {item.artist && (
-                        <p className="truncate text-xs text-muted">{item.artist}</p>
-                      )}
-                    </div>
-                  </Link>
+                    onPlay={
+                      track ? () => void playTrack(track) : undefined
+                    }
+                  />
                 );
               })}
             </div>
@@ -203,25 +176,40 @@ export function LibraryClient() {
           {(historyQuery.data?.length ?? 0) === 0 ? (
             <EmptyState icon={History} title="No listening history yet" />
           ) : (
-            <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-surface">
-              {historyQuery.data?.map((item, idx) => (
-                <div
-                  key={`${item.id}-${idx}`}
-                  className="flex items-center justify-between px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {item.title}
-                    </p>
-                    {item.artist && (
-                      <p className="truncate text-xs text-muted">{item.artist}</p>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-muted">
-                    {new Date(item.timestamp).toLocaleDateString()}
-                  </span>
-                </div>
-              ))}
+            <div className="space-y-3">
+              {historyQuery.data?.map((item, idx) => {
+                const track = trackFromHistory(item);
+                const routeId =
+                  item.provider && item.externalId
+                    ? `${item.provider}:${item.externalId}`
+                    : item.id;
+                return (
+                  <MediaItem
+                    mode="list"
+                    type="track"
+                    key={`${item.id}-${idx}`}
+                    title={item.title}
+                    subtitle={item.artist || ""}
+                    artworkUrl={item.artworkUrl}
+                    href={`/track/${encodeURIComponent(routeId)}`}
+                    trailingContent={
+                      <span className="shrink-0 text-[11px] text-muted">
+                        {new Date(item.timestamp).toLocaleDateString()}
+                      </span>
+                    }
+                    onPlay={
+                      track
+                        ? () =>
+                            void playTrack(track, undefined, {
+                              startAt: item.positionSec ?? 0,
+                              autoplay: true,
+                            })
+                        : undefined
+                    }
+                    playLabel={`Resume ${item.title}`}
+                  />
+                );
+              })}
             </div>
           )}
         </section>

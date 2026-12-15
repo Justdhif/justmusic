@@ -5,12 +5,15 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Artwork } from "@/components/ui/artwork";
+import { MediaItem } from "@/components/ui/media-item";
 import { ErrorState, LoadingState } from "@/components/ui/state-box";
 import { formatDuration, musicApi } from "@/lib/api-client";
+import { usePlayerStore } from "@/stores/player-store";
 
 export function ArtistDetailClient() {
   const params = useParams<{ id: string }>();
   const id = decodeURIComponent(params.id);
+  const playTrack = usePlayerStore((state) => state.playTrack);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["artist", id],
@@ -61,19 +64,23 @@ export function ArtistDetailClient() {
         {data.topTracks.length === 0 ? (
           <p className="text-xs text-muted">No tracks listed.</p>
         ) : (
-          <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-surface">
+          <div className="space-y-3">
             {data.topTracks.map((track) => (
-              <Link
+              <MediaItem
+                mode="list"
+                type="track"
                 key={track.id}
+                title={track.title}
+                subtitle={track.artist}
+                artworkUrl={track.artworkUrl}
                 href={`/track/${encodeURIComponent(track.id)}`}
-                className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-surface-muted/60"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Artwork src={track.artworkUrl} alt={track.title} className="h-9 w-9 rounded-md" />
-                  <span className="truncate text-sm text-foreground">{track.title}</span>
-                </div>
-                <span className="text-xs text-muted">{formatDuration(track.durationSec)}</span>
-              </Link>
+                trailingContent={
+                  <span className="shrink-0 text-xs text-muted">
+                    {formatDuration(track.durationSec)}
+                  </span>
+                }
+                onPlay={() => void playTrack(track, data.topTracks)}
+              />
             ))}
           </div>
         )}

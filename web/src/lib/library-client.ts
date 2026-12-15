@@ -20,6 +20,7 @@ export interface PlaylistItem {
 export interface PlaylistTrackItem {
   id: string;
   title: string;
+  artist?: string | null;
   artworkUrl?: string | null;
   durationSec?: number | null;
   addedAt: string;

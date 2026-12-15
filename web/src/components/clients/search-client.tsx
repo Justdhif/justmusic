@@ -5,9 +5,12 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import { Artwork } from "@/components/ui/artwork";
+import { MediaItem } from "@/components/ui/media-item";
+import { TextInput } from "@/components/ui/text-input";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-box";
 import { AddToPlaylistButton } from "@/components/clients/add-to-playlist-button";
 import { formatDuration, musicApi } from "@/lib/api-client";
+import { usePlayerStore } from "@/stores/player-store";
 
 const CATEGORIES = [
   { id: "all", label: "All" },
@@ -17,6 +20,7 @@ const CATEGORIES = [
 ] as const;
 
 export function SearchClient() {
+  const playTrack = usePlayerStore((state) => state.playTrack);
   const [input, setInput] = useState("");
   const [debounced, setDebounced] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]["id"]>("all");
@@ -52,20 +56,15 @@ export function SearchClient() {
         <label htmlFor="music-search-input" className="sr-only">
           Search music
         </label>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            aria-hidden="true"
-          />
-          <input
-            id="music-search-input"
-            type="search"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Search songs, artists, or albums..."
-            className="w-full rounded-xl border border-border/70 bg-surface py-3 pl-11 pr-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
-          />
-        </div>
+        <TextInput
+          id="music-search-input"
+          type="search"
+          icon={<Search className="h-5 w-5" />}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Search songs, artists, or albums..."
+          className="min-h-12 text-base"
+        />
 
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Search categories">
           {CATEGORIES.map((item) => {
@@ -122,32 +121,29 @@ export function SearchClient() {
               {data.tracks.length > 0 && (
                 <section className="space-y-3">
                   <h2 className="text-base font-semibold text-foreground">Tracks</h2>
-                  <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+                  <div className="space-y-3">
                     {data.tracks.map((track) => (
-                      <div
+                      <MediaItem
+                        mode="list"
+                        type="track"
                         key={track.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2 transition-colors hover:bg-surface-muted/60 sm:px-4"
-                      >
-                        <Link
-                          href={`/track/${encodeURIComponent(track.id)}`}
-                          className="flex min-w-0 flex-1 items-center gap-3 py-1"
-                        >
-                          <Artwork src={track.artworkUrl} alt={track.title} />
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-foreground">
-                              {track.title}
-                            </span>
-                            <span className="block truncate text-xs text-muted">
-                              {track.artist}
-                              {track.album ? ` · ${track.album}` : ""}
-                            </span>
+                        title={track.title}
+                        subtitle={
+                          <>
+                            {track.artist}
+                            {track.album ? ` · ${track.album}` : ""}
+                          </>
+                        }
+                        artworkUrl={track.artworkUrl}
+                        href={`/track/${encodeURIComponent(track.id)}`}
+                        trailingContent={
+                          <span className="shrink-0 text-xs text-muted">
+                            {formatDuration(track.durationSec)}
                           </span>
-                        </Link>
-                        <span className="shrink-0 text-xs text-muted">
-                          {formatDuration(track.durationSec)}
-                        </span>
-                        <AddToPlaylistButton track={track} />
-                      </div>
+                        }
+                        secondaryAction={<AddToPlaylistButton track={track} />}
+                        onPlay={() => void playTrack(track)}
+                      />
                     ))}
                   </div>
                 </section>

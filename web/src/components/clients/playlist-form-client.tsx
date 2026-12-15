@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Ellipsis, Music2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

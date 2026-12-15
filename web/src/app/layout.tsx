@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Poppins, Righteous } from "next/font/google";
+import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { SwRegister } from "@/components/sw-register";
@@ -50,6 +51,7 @@ export default function RootLayout({
       className={`${poppins.variable} ${righteous.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
+        <NextTopLoader color="#22c55e" height={2} showSpinner={false} />
         <SwRegister />
         <Providers>{children}</Providers>
       </body>

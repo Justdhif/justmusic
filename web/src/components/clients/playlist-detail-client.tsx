@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "nextjs-toploader/app";
+import { useState } from "react";
 import { ArrowLeft, Edit3, Pin, Play, Trash2 } from "lucide-react";
 import { AddPlaylistSongsButton } from "@/components/clients/add-playlist-songs-button";
+import { DeleteConfirmationDialog } from "@/components/ui/delete-confirmation-dialog";
 import { MediaItem } from "@/components/ui/media-item";
 import { PlaylistCover } from "@/components/ui/playlist-cover";
 import { ErrorState, LoadingState } from "@/components/ui/state-box";
@@ -30,7 +33,12 @@ function toPlayableTrack(track: PlaylistTrackItem): TrackSummary | null {
 export function PlaylistDetailClient() {
   const params = useParams<{ id: string }>();
   const id = decodeURIComponent(params.id);
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [trackToRemove, setTrackToRemove] =
+    useState<PlaylistTrackItem | null>(null);
+  const [deletePlaylistDialogOpen, setDeletePlaylistDialogOpen] =
+    useState(false);
   const playlistQuery = useQuery({
     queryKey: ["playlist", id],
     queryFn: () => libraryClient.getPlaylist(id),
@@ -50,6 +58,17 @@ export function PlaylistDetailClient() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["playlist", id] });
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      setTrackToRemove(null);
+    },
+  });
+  const deletePlaylist = useMutation({
+    mutationFn: () => libraryClient.deletePlaylist(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      void queryClient.invalidateQueries({ queryKey: ["playlist", id] });
+      setDeletePlaylistDialogOpen(false);
+      router.replace("/library");
+      router.refresh();
     },
   });
 
@@ -170,12 +189,32 @@ export function PlaylistDetailClient() {
           >
             <Edit3 className="h-5 w-5" aria-hidden="true" />
           </Link>
+          <button
+            type="button"
+            aria-label="Hapus playlist"
+            aria-haspopup="dialog"
+            aria-expanded={deletePlaylistDialogOpen}
+            title="Hapus playlist"
+            disabled={deletePlaylist.isPending}
+            onClick={() => {
+              deletePlaylist.reset();
+              setDeletePlaylistDialogOpen(true);
+            }}
+            className={`${iconActionClass} hover:text-destructive`}
+          >
+            <Trash2 className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
       </header>
 
       {pinPlaylist.isError && (
         <p role="alert" className="text-sm text-destructive">
           Playlist gagal di-pin. {pinPlaylist.error.message}
+        </p>
+      )}
+      {deletePlaylist.isError && !deletePlaylistDialogOpen && (
+        <p role="alert" className="text-sm text-destructive">
+          Playlist gagal dihapus. {deletePlaylist.error.message}
         </p>
       )}
       <section className="space-y-3">
@@ -213,8 +252,13 @@ export function PlaylistDetailClient() {
                     <button
                       type="button"
                       aria-label={`Hapus ${track.title} dari playlist`}
+                      aria-haspopup="dialog"
+                      aria-expanded={trackToRemove?.id === track.id}
                       disabled={removeTrack.isPending}
-                      onClick={() => removeTrack.mutate(track.id)}
+                      onClick={() => {
+                        removeTrack.reset();
+                        setTrackToRemove(track);
+                      }}
                       className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-destructive disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -232,12 +276,54 @@ export function PlaylistDetailClient() {
             })}
           </div>
         )}
-        {removeTrack.isError && (
+        {removeTrack.isError && !trackToRemove && (
           <p role="alert" className="text-sm text-destructive">
             Lagu gagal dihapus. Coba lagi.
           </p>
         )}
       </section>
+      <DeleteConfirmationDialog
+        open={trackToRemove !== null}
+        title="Hapus lagu dari playlist?"
+        description={
+          <>
+            {trackToRemove?.title} akan dihapus dari playlist ini. Lagu
+            aslinya tidak akan dihapus dari koleksi musikmu.
+          </>
+        }
+        confirmLabel="Hapus lagu"
+        pendingLabel="Menghapus..."
+        isPending={removeTrack.isPending}
+        errorMessage={
+          removeTrack.isError ? "Lagu gagal dihapus. Coba lagi." : undefined
+        }
+        onConfirm={() => {
+          if (trackToRemove) removeTrack.mutate(trackToRemove.id);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setTrackToRemove(null);
+        }}
+      />
+      <DeleteConfirmationDialog
+        open={deletePlaylistDialogOpen}
+        title="Hapus playlist?"
+        description={
+          <>
+            Playlist <strong>{playlist.name}</strong> akan dihapus dari
+            koleksimu. Tindakan ini tidak dapat dibatalkan.
+          </>
+        }
+        confirmLabel="Hapus playlist"
+        pendingLabel="Menghapus..."
+        isPending={deletePlaylist.isPending}
+        errorMessage={
+          deletePlaylist.isError
+            ? `Playlist gagal dihapus. ${deletePlaylist.error.message}`
+            : undefined
+        }
+        onConfirm={() => deletePlaylist.mutate()}
+        onOpenChange={setDeletePlaylistDialogOpen}
+      />
     </div>
   );
 }

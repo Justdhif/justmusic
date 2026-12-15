@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { authClient } from "@/lib/auth-client";
 import { completeProfile, getProfile } from "@/lib/profile-client";
 import { TextInput } from "@/components/ui/text-input";

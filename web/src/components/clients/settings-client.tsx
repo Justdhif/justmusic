@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { toast } from "sonner";
 import { ShieldCheck, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { libraryClient } from "@/lib/library-client";
@@ -15,14 +16,19 @@ import {
 
 export function SettingsClient() {
   const { data: session } = authClient.useSession();
-  const [status, setStatus] = useState<string | null>(null);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   async function handleClearHistory() {
-    await libraryClient.clearHistory();
-    setStatus("Listening history cleared.");
+    try {
+      await libraryClient.clearHistory();
+      toast.success("Listening history cleared.");
+    } catch (error) {
+      toast.error("Could not clear listening history.", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
+    }
   }
 
   async function handleAvatarChange(
@@ -31,17 +37,16 @@ export function SettingsClient() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setAvatarError(null);
-    setStatus(null);
     setAvatarLoading(true);
     try {
       const imageUrl = await uploadAvatarFile(file);
       await updateUserAvatar(imageUrl);
-      setStatus("Profile photo updated.");
+      toast.success("Profile photo updated.");
     } catch (error) {
-      setAvatarError(
-        error instanceof Error ? error.message : "Avatar upload failed",
-      );
+      toast.error("Profile photo could not be updated.", {
+        description:
+          error instanceof Error ? error.message : "Please try again.",
+      });
     } finally {
       setAvatarLoading(false);
       event.target.value = "";
@@ -58,15 +63,6 @@ export function SettingsClient() {
           Manage playback preferences and listening history.
         </p>
       </header>
-
-      {status && (
-        <p
-          role="status"
-          className="rounded-xl border border-border/70 bg-surface px-4 py-2.5 text-xs text-accent"
-        >
-          {status}
-        </p>
-      )}
 
       {session?.user && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-surface p-5 sm:flex-row sm:items-center">
@@ -96,11 +92,6 @@ export function SettingsClient() {
               <p role="status" className="pt-1 text-xs text-accent">
                 The Google photo is still hosted by Google and has not been
                 saved to Neon storage. Check storage setup or upload it here.
-              </p>
-            )}
-            {avatarError && (
-              <p role="alert" className="pt-1 text-xs text-destructive">
-                {avatarError}
               </p>
             )}
           </div>

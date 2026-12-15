@@ -10,7 +10,6 @@ interface DeleteConfirmationDialogProps {
   confirmLabel?: string;
   pendingLabel?: string;
   isPending?: boolean;
-  errorMessage?: string;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
 }
@@ -22,7 +21,6 @@ export function DeleteConfirmationDialog({
   confirmLabel = "Hapus",
   pendingLabel = "Menghapus...",
   isPending = false,
-  errorMessage,
   onConfirm,
   onOpenChange,
 }: DeleteConfirmationDialogProps) {
@@ -60,11 +58,6 @@ export function DeleteConfirmationDialog({
             {description}
           </div>
         </div>
-        {errorMessage && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage}
-          </p>
-        )}
         <div className="flex justify-end gap-2">
           <button
             type="button"

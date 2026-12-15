@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
@@ -81,6 +82,7 @@ export function PlaylistImportClient() {
         tracks: matchedTracks,
       });
       await queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      toast.success("Playlist berhasil diimpor.");
       router.push(`/playlist/${encodeURIComponent(playlist.id)}`);
       router.refresh();
     } catch (error) {

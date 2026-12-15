@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Heart, History, ListMusic, Plus, Trash2 } from "lucide-react";
 import {
   EmptyState,
@@ -42,6 +43,7 @@ export function LibraryClient() {
     mutationFn: () => libraryClient.clearHistory(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["history"] });
+      toast.success("Listening history cleared.");
     },
   });
 

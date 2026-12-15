@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ArrowLeft, Heart, ListPlus, Play, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Artwork } from "@/components/ui/artwork";
 import { ErrorState, LoadingState } from "@/components/ui/state-box";
@@ -32,9 +33,12 @@ export function TrackDetailClient() {
 
   const toggleLike = useMutation({
     mutationFn: () => libraryClient.toggleLike(trackQuery.data!),
-    onSuccess: () => {
+    onSuccess: (liked) => {
       void queryClient.invalidateQueries({ queryKey: ["isLiked", id] });
       void queryClient.invalidateQueries({ queryKey: ["likedSongs"] });
+      toast.success(
+        liked ? "Track added to liked songs." : "Track removed from liked songs.",
+      );
     },
   });
 

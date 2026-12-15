@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   AlignJustify,
   Check,
@@ -105,8 +106,12 @@ export function LibrarySidebar() {
       playlistId: string;
       pinned: boolean;
     }) => libraryClient.setPlaylistPinned(playlistId, pinned),
-    onSuccess: () => {
+    onSuccess: (_result, { pinned }) => {
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      setPinError(null);
+      toast.success(
+        pinned ? "Playlist berhasil disematkan." : "Pin playlist dilepas.",
+      );
     },
     onError: (error: Error) => setPinError(error.message),
   });

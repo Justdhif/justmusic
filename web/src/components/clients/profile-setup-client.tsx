@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "nextjs-toploader/app";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { completeProfile, getProfile } from "@/lib/profile-client";
 import { TextInput } from "@/components/ui/text-input";
@@ -72,6 +73,7 @@ export function ProfileSetupClient() {
         displayName,
         username: normalizedUsername,
       });
+      toast.success("Profile berhasil disimpan.");
       router.replace("/");
       router.refresh();
     } catch (cause) {

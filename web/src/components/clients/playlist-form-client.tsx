@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRouter } from "nextjs-toploader/app";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ArrowLeft, Ellipsis, Music2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -151,6 +152,9 @@ export function PlaylistFormClient({ editing = false }: { editing?: boolean }) {
       await queryClient.invalidateQueries({
         queryKey: ["playlist", saved.id],
       });
+      toast.success(
+        editing ? "Playlist berhasil diperbarui." : "Playlist berhasil dibuat.",
+      );
       router.push(`/playlist/${encodeURIComponent(saved.id)}`);
       router.refresh();
     } catch (error) {

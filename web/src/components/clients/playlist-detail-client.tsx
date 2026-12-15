@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "nextjs-toploader/app";
+import { toast } from "sonner";
 import { useState } from "react";
 import { ArrowLeft, Edit3, Pin, Play, Trash2 } from "lucide-react";
 import { AddPlaylistSongsButton } from "@/components/clients/add-playlist-songs-button";
@@ -47,9 +48,15 @@ export function PlaylistDetailClient() {
   const pinPlaylist = useMutation({
     mutationFn: (pinned: boolean) =>
       libraryClient.setPlaylistPinned(id, pinned),
-    onSuccess: () => {
+    onSuccess: (_result, pinned) => {
       void queryClient.invalidateQueries({ queryKey: ["playlist", id] });
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
+      toast.success(
+        pinned ? "Playlist berhasil disematkan." : "Pin playlist dilepas.",
+      );
+    },
+    onError: (error) => {
+      toast.error("Playlist gagal di-pin.", { description: error.message });
     },
   });
   const removeTrack = useMutation({
@@ -59,6 +66,10 @@ export function PlaylistDetailClient() {
       void queryClient.invalidateQueries({ queryKey: ["playlist", id] });
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
       setTrackToRemove(null);
+      toast.success("Lagu berhasil dihapus dari playlist.");
+    },
+    onError: (error) => {
+      toast.error("Lagu gagal dihapus.", { description: error.message });
     },
   });
   const deletePlaylist = useMutation({
@@ -67,8 +78,12 @@ export function PlaylistDetailClient() {
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
       void queryClient.invalidateQueries({ queryKey: ["playlist", id] });
       setDeletePlaylistDialogOpen(false);
+      toast.success("Playlist berhasil dihapus.");
       router.replace("/library");
       router.refresh();
+    },
+    onError: (error) => {
+      toast.error("Playlist gagal dihapus.", { description: error.message });
     },
   });
 
@@ -207,16 +222,6 @@ export function PlaylistDetailClient() {
         </div>
       </header>
 
-      {pinPlaylist.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Playlist gagal di-pin. {pinPlaylist.error.message}
-        </p>
-      )}
-      {deletePlaylist.isError && !deletePlaylistDialogOpen && (
-        <p role="alert" className="text-sm text-destructive">
-          Playlist gagal dihapus. {deletePlaylist.error.message}
-        </p>
-      )}
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-foreground">Lagu</h2>
         {playlist.tracks.length === 0 ? (
@@ -276,11 +281,6 @@ export function PlaylistDetailClient() {
             })}
           </div>
         )}
-        {removeTrack.isError && !trackToRemove && (
-          <p role="alert" className="text-sm text-destructive">
-            Lagu gagal dihapus. Coba lagi.
-          </p>
-        )}
       </section>
       <DeleteConfirmationDialog
         open={trackToRemove !== null}
@@ -294,9 +294,6 @@ export function PlaylistDetailClient() {
         confirmLabel="Hapus lagu"
         pendingLabel="Menghapus..."
         isPending={removeTrack.isPending}
-        errorMessage={
-          removeTrack.isError ? "Lagu gagal dihapus. Coba lagi." : undefined
-        }
         onConfirm={() => {
           if (trackToRemove) removeTrack.mutate(trackToRemove.id);
         }}
@@ -316,11 +313,6 @@ export function PlaylistDetailClient() {
         confirmLabel="Hapus playlist"
         pendingLabel="Menghapus..."
         isPending={deletePlaylist.isPending}
-        errorMessage={
-          deletePlaylist.isError
-            ? `Playlist gagal dihapus. ${deletePlaylist.error.message}`
-            : undefined
-        }
         onConfirm={() => deletePlaylist.mutate()}
         onOpenChange={setDeletePlaylistDialogOpen}
       />

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ListPlus, Plus } from "lucide-react";
 import { libraryClient } from "@/lib/library-client";
 import type { TrackSummary } from "@/types/music";
@@ -53,6 +54,11 @@ export function AddToPlaylistButton({
       return completedPlaylistIds;
     },
     onSuccess: (playlistIds) => {
+      toast.success(
+        playlistIds.length === 1
+          ? "Lagu berhasil ditambahkan ke playlist."
+          : `Lagu berhasil ditambahkan ke ${playlistIds.length} playlist.`,
+      );
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
       for (const playlistId of playlistIds) {
         void queryClient.invalidateQueries({
@@ -65,6 +71,11 @@ export function AddToPlaylistButton({
     onError: (error) => {
       if (!(error instanceof PlaylistAddError)) return;
       if (error.completedPlaylistIds.length === 0) return;
+      toast.success(
+        error.completedPlaylistIds.length === 1
+          ? "Lagu berhasil ditambahkan ke 1 playlist."
+          : `Lagu berhasil ditambahkan ke ${error.completedPlaylistIds.length} playlist.`,
+      );
       setSelectedIds((ids) =>
         ids.filter((id) => !error.completedPlaylistIds.includes(id)),
       );

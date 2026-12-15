@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { ListPlus, Search } from "lucide-react";
 import { Artwork } from "@/components/ui/artwork";
 import { TextInput } from "@/components/ui/text-input";
@@ -75,7 +76,8 @@ export function AddPlaylistSongsButton({
       }
       return completedTrackIds;
     },
-    onSuccess: () => {
+    onSuccess: (completedTrackIds) => {
+      toast.success(`${completedTrackIds.length} lagu berhasil ditambahkan.`);
       void queryClient.invalidateQueries({ queryKey: ["playlist", playlistId] });
       void queryClient.invalidateQueries({ queryKey: ["playlists"] });
       setOpen(false);
@@ -85,6 +87,7 @@ export function AddPlaylistSongsButton({
     onError: (error) => {
       if (!(error instanceof PlaylistSongsAddError)) return;
       if (error.completedTrackIds.length === 0) return;
+      toast.success(`${error.completedTrackIds.length} lagu berhasil ditambahkan.`);
       setSelectedTracks((tracks) =>
         tracks.filter((track) => !error.completedTrackIds.includes(track.id)),
       );

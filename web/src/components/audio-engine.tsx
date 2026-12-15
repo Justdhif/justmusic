@@ -90,6 +90,7 @@ export function AudioEngine() {
   const recordPlaybackRef = useRef<(track: TrackSummary) => void>(() => {});
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
+  const currentTrackId = currentTrack?.id ?? null;
   const currentSource = usePlayerStore((s) => s.currentSource);
   const playbackUserId = usePlayerStore((s) => s.playbackUserId);
   const playbackRequestId = usePlayerStore((s) => s.playbackRequestId);
@@ -454,9 +455,20 @@ export function AudioEngine() {
 
   // Media Session API metadata & hardware controls.
   useEffect(() => {
-    if (!("mediaSession" in navigator) || !currentTrack) return;
+    if (!("mediaSession" in navigator)) return;
 
-    navigator.mediaSession.metadata = new MediaMetadata({
+    const mediaSession = navigator.mediaSession;
+    if (!currentTrack) {
+      mediaSession.metadata = null;
+      mediaSession.setActionHandler("play", null);
+      mediaSession.setActionHandler("pause", null);
+      mediaSession.setActionHandler("nexttrack", null);
+      mediaSession.setActionHandler("previoustrack", null);
+      mediaSession.setActionHandler("seekto", null);
+      return;
+    }
+
+    mediaSession.metadata = new MediaMetadata({
       title: currentTrack.title,
       artist: currentTrack.artist,
       album: currentTrack.album ?? "",
@@ -465,14 +477,51 @@ export function AudioEngine() {
         : [],
     });
 
-    navigator.mediaSession.setActionHandler("play", () => setIsPlaying(true));
-    navigator.mediaSession.setActionHandler("pause", () => setIsPlaying(false));
-    navigator.mediaSession.setActionHandler("nexttrack", () => void next());
-    navigator.mediaSession.setActionHandler("previoustrack", () => void previous());
-    navigator.mediaSession.setActionHandler("seekto", (details) => {
+    mediaSession.setActionHandler("play", () => setIsPlaying(true));
+    mediaSession.setActionHandler("pause", () => setIsPlaying(false));
+    mediaSession.setActionHandler("nexttrack", () => void next());
+    mediaSession.setActionHandler("previoustrack", () => void previous());
+    mediaSession.setActionHandler("seekto", (details) => {
       if (details.seekTime !== undefined) requestSeek(details.seekTime);
     });
   }, [currentTrack, next, previous, requestSeek, setIsPlaying]);
+
+  // Keep the lock-screen media controls and playback position in sync.
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return;
+
+    const mediaSession = navigator.mediaSession;
+    mediaSession.playbackState = currentTrackId !== null
+      ? isPlaying
+        ? "playing"
+        : "paused"
+      : "none";
+
+    const updatePosition = () => {
+      const { currentTime, duration } = usePlayerStore.getState();
+      if (
+        currentTrackId === null ||
+        !Number.isFinite(currentTime) ||
+        !Number.isFinite(duration) ||
+        duration <= 0
+      ) {
+        mediaSession.setPositionState();
+        return;
+      }
+
+      mediaSession.setPositionState({
+        duration,
+        playbackRate: 1,
+        position: Math.min(Math.max(0, currentTime), duration),
+      });
+    };
+
+    updatePosition();
+    if (currentTrackId === null || !isPlaying) return;
+
+    const intervalId = window.setInterval(updatePosition, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [currentTrackId, isPlaying]);
 
   // Sleep timer expiration check.
   useEffect(() => {

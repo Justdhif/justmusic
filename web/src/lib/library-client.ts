@@ -1,5 +1,5 @@
 import { getAuthHeaders } from "@/lib/auth-client";
-import type { TrackSummary } from "@/types/music";
+import type { MusicProvider, TrackSummary } from "@/types/music";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
@@ -63,11 +63,39 @@ interface PlaylistCoverUploadResponse {
 export interface LibraryTrackItem {
   id: string;
   title: string;
-  artist?: string;
-  provider?: string | null;
+  artist?: string | null;
+  artworkUrl?: string | null;
+  provider?: MusicProvider | null;
   externalId?: string | null;
   durationSec?: number | null;
+  positionSec?: number;
+  historyId?: string;
   timestamp: string;
+}
+
+function isMusicProvider(provider: string | null): provider is MusicProvider {
+  return (
+    provider === "ytmusic" ||
+    provider === "jamendo" ||
+    provider === "scrapr"
+  );
+}
+
+export function trackFromHistory(item: LibraryTrackItem): TrackSummary | null {
+  if (!item.provider || !item.externalId) return null;
+
+  return {
+    id: `${item.provider}:${item.externalId}`,
+    title: item.title,
+    artist: item.artist ?? "",
+    ...(item.artworkUrl ? { artworkUrl: item.artworkUrl } : {}),
+    ...(item.durationSec !== null && item.durationSec !== undefined
+      ? { durationSec: item.durationSec }
+      : {}),
+    provider: item.provider,
+    externalId: item.externalId,
+    playable: true,
+  };
 }
 
 async function apiReq<T>(path: string, init?: RequestInit): Promise<T> {
@@ -224,6 +252,7 @@ export const libraryClient = {
       likedSongs: Array<{
         songId: string;
         title: string;
+        artist: string | null;
         provider: string | null;
         externalId: string | null;
         durationSec: number | null;
@@ -233,7 +262,8 @@ export const libraryClient = {
     return data.likedSongs.map((song) => ({
       id: song.songId,
       title: song.title,
-      provider: song.provider,
+      artist: song.artist,
+      provider: isMusicProvider(song.provider) ? song.provider : null,
       externalId: song.externalId,
       durationSec: song.durationSec,
       timestamp: song.likedAt,
@@ -262,6 +292,7 @@ export const libraryClient = {
       method: "POST",
       body: JSON.stringify({
         title: track.title,
+        artist: track.artist,
         durationSec: track.durationSec,
         artworkUrl: track.artworkUrl,
         provider: track.provider,
@@ -274,37 +305,71 @@ export const libraryClient = {
   async getHistory(): Promise<LibraryTrackItem[]> {
     const rows = await apiReq<
       Array<{
+        id: string;
         songId: string;
         title: string;
+        artist: string | null;
+        artworkUrl: string | null;
         provider: string | null;
         externalId: string | null;
         durationSec: number | null;
         playedAt: string;
+        positionSec: number;
       }>
     >("/history");
     return rows.map((row) => ({
       id: row.songId,
+      historyId: row.id,
       title: row.title,
-      provider: row.provider,
+      artist: row.artist,
+      artworkUrl: row.artworkUrl,
+      provider: isMusicProvider(row.provider) ? row.provider : null,
       externalId: row.externalId,
       durationSec: row.durationSec,
+      positionSec: row.positionSec,
       timestamp: row.playedAt,
     }));
   },
 
-  async recordPlayback(track: TrackSummary) {
-    await apiReq("/history", {
-      method: "POST",
-      body: JSON.stringify({
-        title: track.title,
-        durationSec: track.durationSec,
-        artworkUrl: track.artworkUrl,
-        provider: track.provider,
-        externalId: track.externalId,
-      }),
-    }).catch(() => {
-      // Playback should continue if history recording fails.
-    });
+  async recordPlayback(
+    track: TrackSummary,
+    positionSec = 0,
+  ): Promise<string | null> {
+    try {
+      const entry = await apiReq<{ id: string }>("/history", {
+        method: "POST",
+        body: JSON.stringify({
+          title: track.title,
+          artist: track.artist,
+          durationSec: track.durationSec,
+          artworkUrl: track.artworkUrl,
+          provider: track.provider,
+          externalId: track.externalId,
+          positionSec: Math.max(0, Math.floor(positionSec)),
+        }),
+      });
+      return entry.id;
+    } catch (error) {
+      console.warn("Could not record listening history", error);
+      return null;
+    }
+  },
+
+  updatePlaybackProgress(
+    historyId: string,
+    positionSec: number,
+    keepalive = false,
+  ) {
+    return apiReq<{ historyId: string; positionSec: number }>(
+      `/history/${encodeURIComponent(historyId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          positionSec: Math.max(0, Math.floor(positionSec)),
+        }),
+        keepalive,
+      },
+    );
   },
 
   clearHistory() {

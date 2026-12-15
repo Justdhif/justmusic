@@ -1,4 +1,7 @@
-import { ServiceUnavailableException } from '../../domain/errors.js';
+import {
+  NotFoundException,
+  ServiceUnavailableException,
+} from '../../domain/errors.js';
 import { and, desc, eq } from 'drizzle-orm';
 import { getOptionalDb, type Database } from '../../infrastructure/database/index.js';
 import {
@@ -9,7 +12,10 @@ import {
   songs,
   songSources,
 } from '../../infrastructure/database/schema.js';
-import type { TrackRefInput } from '../validation/library.dto.js';
+import type {
+  RecordPlaybackInput,
+  TrackRefInput,
+} from '../validation/library.dto.js';
 
 export class LibraryService {
   private requireDb(dbOverride?: Database): Database {
@@ -28,12 +34,24 @@ export class LibraryService {
           eq(songSources.externalId, input.externalId),
         ),
       );
-    if (existing) return existing.songId;
+    if (existing) {
+      await db
+        .update(songs)
+        .set({
+          title: input.title,
+          artist: input.artist,
+          durationSec: input.durationSec,
+          artworkUrl: input.artworkUrl,
+        })
+        .where(eq(songs.id, existing.songId));
+      return existing.songId;
+    }
 
     const [created] = await db
       .insert(songs)
       .values({
         title: input.title,
+        artist: input.artist,
         durationSec: input.durationSec,
         artworkUrl: input.artworkUrl,
       })
@@ -59,6 +77,7 @@ export class LibraryService {
         .select({
           songId: songs.id,
           title: songs.title,
+          artist: songs.artist,
           durationSec: songs.durationSec,
           artworkUrl: songs.artworkUrl,
           provider: songSources.provider,
@@ -104,6 +123,8 @@ export class LibraryService {
         provider: songSources.provider,
         externalId: songSources.externalId,
         playedAt: listeningHistory.playedAt,
+        positionSec: listeningHistory.positionSec,
+        artist: songs.artist,
       })
       .from(listeningHistory)
       .innerJoin(songs, eq(listeningHistory.songId, songs.id))
@@ -113,14 +134,43 @@ export class LibraryService {
       .limit(50);
   }
 
-  async recordPlayback(userId: string, input: TrackRefInput, dbOverride?: Database) {
+  async recordPlayback(
+    userId: string,
+    input: RecordPlaybackInput,
+    dbOverride?: Database,
+  ) {
     const db = this.requireDb(dbOverride);
     const songId = await this.ensureSongId(db, input);
     const [entry] = await db
       .insert(listeningHistory)
-      .values({ userId, songId })
+      .values({
+        userId,
+        songId,
+        positionSec: input.positionSec ?? 0,
+      })
       .returning();
     return entry;
+  }
+
+  async updatePlaybackProgress(
+    userId: string,
+    historyId: string,
+    positionSec: number,
+    dbOverride?: Database,
+  ) {
+    const db = this.requireDb(dbOverride);
+    const [entry] = await db
+      .update(listeningHistory)
+      .set({ positionSec })
+      .where(
+        and(
+          eq(listeningHistory.id, historyId),
+          eq(listeningHistory.userId, userId),
+        ),
+      )
+      .returning({ id: listeningHistory.id });
+    if (!entry) throw new NotFoundException('Listening history entry not found');
+    return { historyId: entry.id, positionSec };
   }
 
   async clearHistory(userId: string, dbOverride?: Database) {

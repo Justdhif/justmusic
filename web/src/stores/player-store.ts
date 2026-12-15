@@ -4,11 +4,10 @@ import type { PlaybackSource, TrackSummary } from "@/types/music";
 import type { RepeatMode } from "@/types/player";
 
 interface PlayerStore {
+  playbackUserId: string | null;
+  playbackRequestId: number;
   currentTrack: TrackSummary | null;
   currentSource: PlaybackSource | null;
-  playbackVisualMode: "artwork" | "video";
-  videoUnavailableTrackId: string | null;
-  videoTargetElement: HTMLDivElement | null;
   queue: TrackSummary[];
   currentIndex: number;
   isPlaying: boolean;
@@ -23,7 +22,13 @@ interface PlayerStore {
   seekTarget: number | null;
   sleepTimerEndsAt: number | null;
 
-  playTrack: (track: TrackSummary, newQueue?: TrackSummary[]) => Promise<void>;
+  playTrack: (
+    track: TrackSummary,
+    newQueue?: TrackSummary[],
+    options?: { startAt?: number; autoplay?: boolean },
+  ) => Promise<void>;
+  restoreTrack: (track: TrackSummary, positionSec: number) => Promise<void>;
+  setPlaybackUser: (userId: string) => void;
   playIndex: (index: number) => Promise<void>;
   addToQueue: (track: TrackSummary) => void;
   playNextInQueue: (track: TrackSummary) => void;
@@ -42,10 +47,6 @@ interface PlayerStore {
   requestSeek: (seconds: number) => void;
   clearSeekTarget: () => void;
   setSleepTimer: (minutes: number | null) => void;
-  setPlaybackVisualMode: (mode: "artwork" | "video") => void;
-  setVideoUnavailable: (trackId: string) => void;
-  setVideoAvailable: (trackId: string) => void;
-  setVideoTargetElement: (element: HTMLDivElement | null) => void;
   setError: (message: string | null) => void;
 }
 
@@ -55,11 +56,10 @@ function isPlayableSource(source: PlaybackSource | null): boolean {
 }
 
 export const usePlayerStore = create<PlayerStore>((set, get) => ({
+  playbackUserId: null,
+  playbackRequestId: 0,
   currentTrack: null,
   currentSource: null,
-  playbackVisualMode: "artwork",
-  videoUnavailableTrackId: null,
-  videoTargetElement: null,
   queue: [],
   currentIndex: -1,
   isPlaying: false,
@@ -74,35 +74,44 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   seekTarget: null,
   sleepTimerEndsAt: null,
 
-  playTrack: async (track, newQueue) => {
+  playTrack: async (track, newQueue, options) => {
     const state = get();
+    const playbackRequestId = state.playbackRequestId + 1;
     const queue = newQueue ?? (state.queue.length > 0 ? state.queue : [track]);
     let idx = queue.findIndex((t) => t.id === track.id);
     const updatedQueue = idx === -1 ? [...queue, track] : queue;
     if (idx === -1) idx = updatedQueue.length - 1;
+    const requestedStart = Math.max(0, options?.startAt ?? 0);
+    const trackDuration = track.durationSec ?? 0;
+    const startAt =
+      trackDuration > 0
+        ? Math.min(requestedStart, Math.max(0, trackDuration - 1))
+        : requestedStart;
 
     set({
+      playbackRequestId,
       currentTrack: track,
       currentSource: null,
-      playbackVisualMode: "artwork",
       queue: updatedQueue,
       currentIndex: idx,
       isPlaying: false,
-      currentTime: 0,
-      duration: track.durationSec ?? 0,
+      currentTime: startAt,
+      duration: trackDuration,
       loadingSource: true,
       playbackError: null,
+      seekTarget: startAt,
     });
 
     try {
       const source = await musicApi.getSources(track.id);
-      if (get().currentTrack?.id !== track.id) return;
+      if (get().playbackRequestId !== playbackRequestId) return;
 
       if (!isPlayableSource(source)) {
         set({
           currentSource: source,
           loadingSource: false,
           isPlaying: false,
+          seekTarget: null,
           playbackError:
             source.reason ?? "No licensed playback source available for this track",
         });
@@ -112,17 +121,45 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       set({
         currentSource: source,
         loadingSource: false,
-        isPlaying: true,
+        isPlaying: options?.autoplay ?? true,
         playbackError: null,
       });
     } catch {
-      if (get().currentTrack?.id !== track.id) return;
+      if (get().playbackRequestId !== playbackRequestId) return;
       set({
         loadingSource: false,
         isPlaying: false,
+        seekTarget: null,
         playbackError: "Failed to verify playback source",
       });
     }
+  },
+
+  restoreTrack: async (track, positionSec) => {
+    if (get().currentTrack) return;
+    await get().playTrack(track, [track], {
+      startAt: positionSec,
+      autoplay: false,
+    });
+  },
+
+  setPlaybackUser: (userId) => {
+    if (get().playbackUserId === userId) return;
+    set({
+      playbackUserId: userId,
+      playbackRequestId: get().playbackRequestId + 1,
+      currentTrack: null,
+      currentSource: null,
+      queue: [],
+      currentIndex: -1,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      loadingSource: false,
+      playbackError: null,
+      seekTarget: null,
+      sleepTimerEndsAt: null,
+    });
   },
 
   playIndex: async (index) => {
@@ -186,17 +223,30 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
   togglePlay: () => {
     const { currentSource, isPlaying } = get();
     if (!isPlayableSource(currentSource)) return;
-    set({ isPlaying: !isPlaying });
+    set({
+      isPlaying: !isPlaying,
+      ...(isPlaying ? {} : { playbackRequestId: get().playbackRequestId + 1 }),
+    });
   },
 
-  setIsPlaying: (isPlaying) => set({ isPlaying }),
+  setIsPlaying: (isPlaying) =>
+    set((state) => ({
+      isPlaying,
+      ...(isPlaying && !state.isPlaying
+        ? { playbackRequestId: state.playbackRequestId + 1 }
+        : {}),
+    })),
 
   next: async () => {
     const { queue, currentIndex, shuffle, repeat, playIndex } = get();
     if (queue.length === 0) return;
 
     if (repeat === "one" && currentIndex >= 0) {
-      set({ seekTarget: 0, isPlaying: true });
+      set((state) => ({
+        seekTarget: 0,
+        isPlaying: true,
+        playbackRequestId: state.playbackRequestId + 1,
+      }));
       return;
     }
 
@@ -251,20 +301,6 @@ export const usePlayerStore = create<PlayerStore>((set, get) => ({
       sleepTimerEndsAt:
         minutes && minutes > 0 ? Date.now() + minutes * 60_000 : null,
     }),
-
-  setPlaybackVisualMode: (playbackVisualMode) => set({ playbackVisualMode }),
-
-  setVideoUnavailable: (trackId) =>
-    set({ videoUnavailableTrackId: trackId, playbackVisualMode: "artwork" }),
-
-  setVideoAvailable: (trackId) =>
-    set((state) =>
-      state.videoUnavailableTrackId === trackId
-        ? { videoUnavailableTrackId: null }
-        : state,
-    ),
-
-  setVideoTargetElement: (videoTargetElement) => set({ videoTargetElement }),
 
   setError: (playbackError) => set({ playbackError, isPlaying: false }),
 }));

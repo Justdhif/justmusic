@@ -25,6 +25,15 @@ describe('Express API', () => {
     expect(response.body.message).toBe('Neon Auth is not configured');
   });
 
+  it('requires a bearer token to update listening progress', async () => {
+    const response = await request(app)
+      .patch('/api/v1/history/00000000-0000-0000-0000-000000000001')
+      .send({ positionSec: 12 });
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Neon Auth is not configured');
+  });
+
   it('returns not found for paths that do not match an endpoint', async () => {
     const response = await request(app).get('/api/v1/not-a-route');
 

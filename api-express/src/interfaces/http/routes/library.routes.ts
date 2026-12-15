@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { trackRefSchema } from '../../../application/validation/library.dto.js';
+import {
+  playbackProgressSchema,
+  recordPlaybackSchema,
+  trackRefSchema,
+} from '../../../application/validation/library.dto.js';
 import { services } from '../../../container.js';
 import {
   asyncHandler,
@@ -50,10 +54,22 @@ router.post(
     (req) =>
       services.library.recordPlayback(
         getAuthUser(req).id,
-        parseBody(trackRefSchema, req.body),
+        parseBody(recordPlaybackSchema, req.body),
       ),
     201,
   ),
+);
+router.patch(
+  '/history/:id',
+  requireAuth,
+  asyncHandler((req) => {
+    const { positionSec } = parseBody(playbackProgressSchema, req.body);
+    return services.library.updatePlaybackProgress(
+      getAuthUser(req).id,
+      getPathParam(req, 'id'),
+      positionSec,
+    );
+  }),
 );
 router.delete(
   '/history',

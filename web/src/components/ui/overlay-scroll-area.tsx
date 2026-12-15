@@ -11,12 +11,14 @@ import type {
   KeyboardEvent,
   PointerEvent,
   ReactNode,
+  UIEvent,
 } from "react";
 
 interface OverlayScrollAreaProps {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  onScrollChange?: (scrollTop: number) => void;
   resetKey?: string | number | boolean;
   scrollbarLabel?: string;
   viewportClassName?: string;
@@ -52,6 +54,7 @@ export function OverlayScrollArea({
   children,
   className = "",
   contentClassName = "",
+  onScrollChange,
   resetKey,
   scrollbarLabel = "Scroll content",
   viewportClassName = "",
@@ -100,6 +103,11 @@ export function OverlayScrollArea({
         : nextMetrics,
     );
   }, []);
+
+  function handleScroll(event: UIEvent<HTMLDivElement>) {
+    updateMetrics();
+    onScrollChange?.(event.currentTarget.scrollTop);
+  }
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -182,7 +190,7 @@ export function OverlayScrollArea({
         id={id}
         ref={viewportRef}
         tabIndex={0}
-        onScroll={updateMetrics}
+        onScroll={handleScroll}
         className={`overlay-scroll-viewport min-h-0 min-w-0 overflow-x-hidden overflow-y-auto ${viewportClassName}`}
       >
         <div ref={contentRef} className={`min-w-0 ${contentClassName}`}>

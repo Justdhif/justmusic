@@ -38,7 +38,7 @@ export function MiniPlayer({
   return (
     <section
       aria-label="Music mini player"
-      className="relative flex h-[68px] w-full shrink-0 items-center overflow-hidden bg-surface/95 backdrop-blur"
+      className="relative flex h-[68px] w-full shrink-0 items-center overflow-hidden border-0 border-border/50 bg-surface md:border"
     >
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2.5 md:px-6">
         <button

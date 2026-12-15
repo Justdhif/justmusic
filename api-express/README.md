@@ -67,6 +67,7 @@ Auth.
 | POST | `/library/likes` | Like a track |
 | DELETE | `/library/likes/:id` | Remove a liked track |
 | GET, POST, DELETE | `/history` | Read, record, or clear listening history |
+| PATCH | `/history/:id` | Save a listening-history entry's playback position |
 | GET, POST | `/profile` | Read or complete the user's profile |
 | POST | `/profile/avatar/upload-url` | Create a signed avatar upload URL |
 | POST | `/profile/avatar/initials` | Store an initials avatar |
@@ -85,8 +86,10 @@ Auth.
 
 The database schema and SQL migrations are mirrored from `api/src/database`.
 Apply the migrations in `api-express/src/infrastructure/database/migrations`
-to the same Neon database before deployment, and keep both copies synchronized
-when the schema changes.
+to the same Neon database before deployment. Apply
+`0002_add_playback_progress.sql` to existing databases to add song artists and
+saved playback positions, and keep the migrations synchronized when the
+schema changes.
 
 ## Vercel deployment
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListPlus } from "lucide-react";
+import { ListPlus, Plus } from "lucide-react";
 import { libraryClient } from "@/lib/library-client";
 import type { TrackSummary } from "@/types/music";
 
@@ -20,9 +20,11 @@ class PlaylistAddError extends Error {
 export function AddToPlaylistButton({
   track,
   showLabel = false,
+  iconOnly = false,
 }: {
   track: TrackSummary;
   showLabel?: boolean;
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -87,6 +89,7 @@ export function AddToPlaylistButton({
     addTrack.reset();
     setOpen(true);
   };
+  const Icon = iconOnly ? Plus : ListPlus;
 
   return (
     <>
@@ -97,13 +100,13 @@ export function AddToPlaylistButton({
         aria-expanded={open}
         disabled={addTrack.isPending}
         onClick={openDialog}
-        className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-          showLabel
-            ? "border border-border/70 px-3 text-xs font-medium"
-            : "w-10"
+        className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-2 transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+          iconOnly
+            ? "h-10 w-10 rounded-full border border-white/20 bg-surface/60 text-white backdrop-blur-sm hover:bg-surface hover:text-accent"
+            : `rounded-lg text-muted hover:bg-surface-muted hover:text-foreground ${showLabel ? "border border-border/70 px-3 text-xs font-medium" : "w-10"}`
         }`}
       >
-        <ListPlus className="h-4 w-4" aria-hidden="true" />
+        <Icon className="h-4 w-4" aria-hidden="true" />
         {showLabel && <span>Add to playlist</span>}
       </button>
 

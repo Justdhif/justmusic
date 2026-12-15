@@ -254,7 +254,7 @@ export function LibrarySidebar() {
     VIEW_OPTIONS.find((opt) => opt.id === viewMode)?.icon ?? AlignJustify;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-surface/60">
+    <div className="flex min-h-0 flex-1 flex-col border border-border/50 bg-surface">
       <div className="shrink-0 space-y-3 p-4 pb-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">Your Library</h2>

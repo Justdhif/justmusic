@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { libraryClient } from "@/lib/library-client";
+import type { LibraryTrackItem } from "@/lib/library-client";
 import { usePlayerStore } from "@/stores/player-store";
+import type { TrackSummary } from "@/types/music";
 
 interface YTPlayerInstance {
-  loadVideoById: (videoId: string) => void;
+  loadVideoById: (options: { videoId: string; startSeconds?: number }) => void;
   playVideo: () => void;
   pauseVideo: () => void;
-  stopVideo: () => void;
+  cueVideoById: (options: { videoId: string; startSeconds?: number }) => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   setVolume: (volume: number) => void;
   mute: () => void;
@@ -16,7 +19,6 @@ interface YTPlayerInstance {
   getCurrentTime: () => number;
   getDuration: () => number;
   getIframe: () => HTMLIFrameElement;
-  setSize: (width: number, height: number) => void;
   destroy: () => void;
 }
 
@@ -67,17 +69,30 @@ function loadYouTubeIframeApi(): Promise<YTGlobal> {
 }
 
 export function AudioEngine() {
+  const queryClient = useQueryClient();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ytHomeRef = useRef<HTMLDivElement | null>(null);
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const ytReadyRef = useRef(false);
   const ytVideoIdRef = useRef<string | null>(null);
-  const lastRecordedTrackId = useRef<string | null>(null);
+  const lastRecordedRequestId = useRef<number | null>(null);
+  const historyEntryRef = useRef<{ id: string; trackId: string } | null>(null);
+  const lastSavedPositionRef = useRef(0);
+  const progressSaveInFlightRef = useRef(false);
+  const pendingProgressRef = useRef<{
+    historyId: string;
+    positionSec: number;
+  } | null>(null);
+  const saveProgressRef = useRef<
+    (positionSec: number, force?: boolean, keepalive?: boolean, historyId?: string) => void
+  >(() => {});
+  const recordPlaybackRef = useRef<(track: TrackSummary) => void>(() => {});
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const currentSource = usePlayerStore((s) => s.currentSource);
-  const playbackVisualMode = usePlayerStore((s) => s.playbackVisualMode);
-  const videoTargetElement = usePlayerStore((s) => s.videoTargetElement);
+  const playbackUserId = usePlayerStore((s) => s.playbackUserId);
+  const playbackRequestId = usePlayerStore((s) => s.playbackRequestId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volume = usePlayerStore((s) => s.volume);
   const muted = usePlayerStore((s) => s.muted);
@@ -87,8 +102,6 @@ export function AudioEngine() {
   const setIsPlaying = usePlayerStore((s) => s.setIsPlaying);
   const clearSeekTarget = usePlayerStore((s) => s.clearSeekTarget);
   const setSleepTimer = usePlayerStore((s) => s.setSleepTimer);
-  const setVideoUnavailable = usePlayerStore((s) => s.setVideoUnavailable);
-  const setVideoAvailable = usePlayerStore((s) => s.setVideoAvailable);
   const setError = usePlayerStore((s) => s.setError);
   const next = usePlayerStore((s) => s.next);
   const previous = usePlayerStore((s) => s.previous);
@@ -96,10 +109,140 @@ export function AudioEngine() {
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const requestSeek = usePlayerStore((s) => s.requestSeek);
 
+  useEffect(() => {
+    lastRecordedRequestId.current = null;
+    historyEntryRef.current = null;
+    lastSavedPositionRef.current = 0;
+    pendingProgressRef.current = null;
+  }, [playbackUserId]);
+
   const isYtMode =
     currentSource?.playable &&
     currentSource.mode === "youtube_iframe" &&
     Boolean(currentSource.videoId);
+
+  useEffect(() => {
+    saveProgressRef.current = (
+      positionSec,
+      force = false,
+      keepalive = false,
+      expectedHistoryId,
+    ) => {
+      const entry = historyEntryRef.current;
+      if (
+        !entry ||
+        (expectedHistoryId && entry.id !== expectedHistoryId) ||
+        usePlayerStore.getState().currentTrack?.id !== entry.trackId ||
+        !Number.isFinite(positionSec)
+      ) {
+        return;
+      }
+
+      const duration = usePlayerStore.getState().duration;
+      const boundedPosition = Math.floor(
+        Math.max(0, duration > 0 ? Math.min(positionSec, duration) : positionSec),
+      );
+      if (
+        !force &&
+        Math.abs(boundedPosition - lastSavedPositionRef.current) < 5
+      ) {
+        return;
+      }
+
+      if (progressSaveInFlightRef.current) {
+        pendingProgressRef.current = {
+          historyId: entry.id,
+          positionSec: boundedPosition,
+        };
+        return;
+      }
+
+      progressSaveInFlightRef.current = true;
+      lastSavedPositionRef.current = boundedPosition;
+      void libraryClient
+        .updatePlaybackProgress(entry.id, boundedPosition, keepalive)
+        .then(() => {
+          queryClient.setQueryData<LibraryTrackItem[]>(
+            ["history"],
+            (history) =>
+              history?.map((item) =>
+                item.historyId === entry.id
+                  ? { ...item, positionSec: boundedPosition }
+                  : item,
+              ),
+          );
+        })
+        .catch((error: unknown) => {
+          console.warn("Could not save listening progress", error);
+          if (historyEntryRef.current?.id === entry.id) {
+            lastSavedPositionRef.current = 0;
+          }
+        })
+        .finally(() => {
+          progressSaveInFlightRef.current = false;
+          const pending = pendingProgressRef.current;
+          pendingProgressRef.current = null;
+          if (
+            pending &&
+            (pending.historyId !== entry.id ||
+              pending.positionSec !== boundedPosition)
+          ) {
+            saveProgressRef.current(
+              pending.positionSec,
+              true,
+              false,
+              pending.historyId,
+            );
+          }
+        });
+    };
+
+    recordPlaybackRef.current = (track) => {
+      const stateAtStart = usePlayerStore.getState();
+      const requestId = stateAtStart.playbackRequestId;
+      if (lastRecordedRequestId.current === requestId) return;
+      lastRecordedRequestId.current = requestId;
+      historyEntryRef.current = null;
+      lastSavedPositionRef.current = 0;
+      pendingProgressRef.current = null;
+
+      const playbackUserId = stateAtStart.playbackUserId;
+      const positionSec = stateAtStart.currentTime;
+      void libraryClient.recordPlayback(track, positionSec).then((historyId) => {
+        const state = usePlayerStore.getState();
+        if (
+          !historyId ||
+          state.currentTrack?.id !== track.id ||
+          state.playbackUserId !== playbackUserId ||
+          state.playbackRequestId !== requestId
+        ) {
+          return;
+        }
+
+        historyEntryRef.current = { id: historyId, trackId: track.id };
+        lastSavedPositionRef.current = positionSec;
+        void queryClient.invalidateQueries({ queryKey: ["history"] });
+        if (state.isPlaying) {
+          saveProgressRef.current(state.currentTime, true);
+        }
+      });
+    };
+  }, [queryClient]);
+
+  useEffect(() => {
+    const saveBeforePageExit = () => {
+      saveProgressRef.current(
+        usePlayerStore.getState().currentTime,
+        true,
+        true,
+      );
+    };
+    window.addEventListener("pagehide", saveBeforePageExit);
+    return () => {
+      window.removeEventListener("pagehide", saveBeforePageExit);
+      saveBeforePageExit();
+    };
+  }, []);
 
   // Sync HTML5 <audio> for direct licensed streams (e.g. Jamendo).
   useEffect(() => {
@@ -125,6 +268,13 @@ export function AudioEngine() {
     }
 
     if (isPlaying) {
+      if (seekTarget !== null) {
+        if (audio.readyState >= 1) {
+          audio.currentTime = seekTarget;
+          clearSeekTarget();
+        }
+        return;
+      }
       audio.play().catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setIsPlaying(false);
@@ -133,7 +283,14 @@ export function AudioEngine() {
     } else {
       audio.pause();
     }
-  }, [currentSource, isPlaying, setError, setIsPlaying]);
+  }, [
+    currentSource,
+    isPlaying,
+    seekTarget,
+    clearSeekTarget,
+    setError,
+    setIsPlaying,
+  ]);
 
   // Sync YouTube IFrame Player for ytmusic:* tracks.
   useEffect(() => {
@@ -155,54 +312,46 @@ export function AudioEngine() {
           height: "1",
           width: "1",
           videoId,
-          playerVars: { autoplay: 1, playsinline: 1, controls: 0 },
+          playerVars: { autoplay: 0, playsinline: 1, controls: 0 },
           events: {
             onReady: () => {
               if (cancelled) return;
               const p = ytPlayerRef.current;
               if (!p) return;
+              ytReadyRef.current = true;
               p.setVolume(Math.round(volume * 100));
               if (muted) p.mute();
               else p.unMute();
               const iframe = p.getIframe();
               const state = usePlayerStore.getState();
-              const target =
-                state.playbackVisualMode === "video" && state.videoTargetElement
-                  ? state.videoTargetElement
-                  : ytHomeRef.current;
-              if (target && iframe.parentElement !== target) {
-                target.appendChild(iframe);
+              iframe.title = `${state.currentTrack?.title ?? "Track"} audio playback`;
+              if (state.seekTarget !== null) {
+                p.seekTo(state.seekTarget, true);
+                clearSeekTarget();
               }
-              iframe.title = `${state.currentTrack?.title ?? "Track"} video`;
-              if (target === state.videoTargetElement && state.videoTargetElement) {
-                iframe.style.width = "100%";
-                iframe.style.height = "100%";
-                p.setSize(
-                  state.videoTargetElement.clientWidth,
-                  state.videoTargetElement.clientHeight,
-                );
-              }
-              if (usePlayerStore.getState().isPlaying) p.playVideo();
+              if (state.isPlaying) p.playVideo();
             },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.PLAYING) {
                 const state = usePlayerStore.getState();
                 const track = state.currentTrack;
-                if (state.currentSource?.videoId === videoId && track) {
-                  setVideoAvailable(track.id);
+                if (
+                  ytVideoIdRef.current === state.currentSource?.videoId &&
+                  track
+                ) {
+                  recordPlaybackRef.current(track);
                 }
-                if (track && lastRecordedTrackId.current !== track.id) {
-                  lastRecordedTrackId.current = track.id;
-                  void libraryClient.recordPlayback(track);
-                }
+              } else if (e.data === YT.PlayerState.PAUSED) {
+                const position = ytPlayerRef.current?.getCurrentTime() ?? 0;
+                saveProgressRef.current(position, true);
               } else if (e.data === YT.PlayerState.ENDED) {
+                saveProgressRef.current(0, true);
                 void usePlayerStore.getState().next();
               }
             },
             onError: () => {
               const state = usePlayerStore.getState();
               if (state.currentSource?.videoId !== videoId) return;
-              if (state.currentTrack) setVideoUnavailable(state.currentTrack.id);
               setError("YouTube playback unavailable for this track");
             },
           },
@@ -212,7 +361,14 @@ export function AudioEngine() {
 
       if (ytVideoIdRef.current !== videoId) {
         ytVideoIdRef.current = videoId;
-        ytPlayerRef.current.loadVideoById(videoId);
+        const state = usePlayerStore.getState();
+        const options = {
+          videoId,
+          startSeconds: state.seekTarget ?? 0,
+        };
+        if (isPlaying) ytPlayerRef.current.loadVideoById(options);
+        else ytPlayerRef.current.cueVideoById(options);
+        if (state.seekTarget !== null) clearSeekTarget();
       }
       if (isPlaying) ytPlayerRef.current.playVideo();
       else ytPlayerRef.current.pauseVideo();
@@ -226,35 +382,10 @@ export function AudioEngine() {
     isPlaying,
     isYtMode,
     muted,
+    clearSeekTarget,
     setError,
-    setVideoAvailable,
-    setVideoUnavailable,
     volume,
   ]);
-
-  useEffect(() => {
-    const player = ytPlayerRef.current;
-    const home = ytHomeRef.current;
-    if (!player || !home) return;
-
-    const iframe = player.getIframe();
-    const showVideo = playbackVisualMode === "video" && videoTargetElement;
-    const destination = showVideo ? videoTargetElement : home;
-    if (!destination) return;
-
-    if (iframe.parentElement !== destination) {
-      destination.appendChild(iframe);
-    }
-
-    if (showVideo) {
-      iframe.style.width = "100%";
-      iframe.style.height = "100%";
-      player.setSize(destination.clientWidth, destination.clientHeight);
-    } else {
-      iframe.style.width = "1px";
-      iframe.style.height = "1px";
-    }
-  }, [playbackVisualMode, videoTargetElement, currentSource?.videoId]);
 
   // Smooth 60fps progress updates via requestAnimationFrame while playing.
   useEffect(() => {
@@ -269,12 +400,14 @@ export function AudioEngine() {
           const d = p.getDuration?.() ?? 0;
           if (Number.isFinite(t) && Number.isFinite(d) && d > 0) {
             setProgress(t, d);
+            saveProgressRef.current(t);
           }
         }
       } else if (audioRef.current) {
         const el = audioRef.current;
         if (Number.isFinite(el.duration) && el.duration > 0) {
           setProgress(el.currentTime, el.duration);
+          saveProgressRef.current(el.currentTime);
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -300,13 +433,24 @@ export function AudioEngine() {
   // Handle seek requests.
   useEffect(() => {
     if (seekTarget === null) return;
-    if (isYtMode && ytPlayerRef.current) {
+    if (isYtMode && ytPlayerRef.current && ytReadyRef.current) {
       ytPlayerRef.current.seekTo(seekTarget, true);
-    } else if (audioRef.current && Number.isFinite(seekTarget)) {
-      audioRef.current.currentTime = seekTarget;
+      clearSeekTarget();
+      return;
     }
-    clearSeekTarget();
-  }, [seekTarget, isYtMode, clearSeekTarget]);
+
+    const audio = audioRef.current;
+    if (
+      !isYtMode &&
+      currentSource?.playable &&
+      audio &&
+      audio.readyState >= 1 &&
+      Number.isFinite(seekTarget)
+    ) {
+      audio.currentTime = seekTarget;
+      clearSeekTarget();
+    }
+  }, [seekTarget, isYtMode, currentSource, clearSeekTarget]);
 
   // Media Session API metadata & hardware controls.
   useEffect(() => {
@@ -389,18 +533,33 @@ export function AudioEngine() {
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
           setProgress(el.currentTime, Number.isFinite(el.duration) ? el.duration : 0);
+          saveProgressRef.current(el.currentTime);
         }}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
+          const seek = usePlayerStore.getState().seekTarget;
+          if (seek !== null) {
+            el.currentTime = seek;
+            clearSeekTarget();
+          }
           setProgress(el.currentTime, Number.isFinite(el.duration) ? el.duration : 0);
         }}
         onPlaying={() => {
-          if (currentTrack && lastRecordedTrackId.current !== currentTrack.id) {
-            lastRecordedTrackId.current = currentTrack.id;
-            void libraryClient.recordPlayback(currentTrack);
+          const state = usePlayerStore.getState();
+          if (
+            currentTrack &&
+            state.currentTrack?.id === currentTrack.id &&
+            state.currentSource?.trackId === currentTrack.id &&
+            state.playbackRequestId === playbackRequestId
+          ) {
+            recordPlaybackRef.current(currentTrack);
           }
         }}
-        onEnded={() => void next()}
+        onPause={(e) => saveProgressRef.current(e.currentTarget.currentTime, true)}
+        onEnded={() => {
+          saveProgressRef.current(0, true);
+          void next();
+        }}
         onError={() => setError("Audio stream failed or expired")}
       />
     </>

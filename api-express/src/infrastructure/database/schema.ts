@@ -65,6 +65,7 @@ export const songs = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     title: text('title').notNull(),
+    artist: text('artist'),
     durationSec: integer('duration_sec'),
     artworkUrl: text('artwork_url'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -228,6 +229,7 @@ export const listeningHistory = pgTable(
     songId: uuid('song_id')
       .notNull()
       .references(() => songs.id, { onDelete: 'cascade' }),
+    positionSec: integer('position_sec').default(0).notNull(),
     playedAt: timestamp('played_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('listening_history_user_played_idx').on(t.userId, t.playedAt)],

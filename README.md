@@ -7,7 +7,8 @@ workspace with a Next.js web client and NestJS and Express API options.
 ## Features
 
 - Discover and search tracks, artists, and albums.
-- Play music with queue controls, lyrics, and Now Playing artwork/video modes.
+- Play music with queue controls, lyrics, artwork-only Now Playing, and resume
+  from the last saved position.
 - Create playlists, add multiple tracks, pin playlists, and import playlist
   metadata from YouTube Music or Spotify.
 - Keep a personal library with liked tracks and listening history.
@@ -86,8 +87,10 @@ The Express package has a mirrored copy at
 synchronized when changing the schema.
 For an existing database that predates pinned playlists, apply
 [`0001_add_pinned_playlists.sql`](./api/src/database/migrations/0001_add_pinned_playlists.sql)
-once in the Neon SQL Editor. See the [API guide](./api/README.md#database-migrations)
-for fresh-database instructions and the destructive reset utility.
+once in the Neon SQL Editor. To store track artists and playback positions,
+also apply `0002_add_playback_progress.sql` from the selected API's migration
+folder. See the [API guide](./api/README.md#database-migrations) for
+fresh-database instructions and the destructive reset utility.
 
 ## Run the application
 

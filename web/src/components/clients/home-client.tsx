@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, History, ListMusic, Sparkles } from "lucide-react";
 import { MediaItem } from "@/components/ui/media-item";
@@ -37,6 +37,8 @@ function TopSongsCarousel({
 }) {
   const playTrack = usePlayerStore((state) => state.playTrack);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const scrollEndTimeoutRef = useRef<number | null>(null);
+  const headingId = useId();
   const [activePage, setActivePage] = useState(0);
   const pages = splitPages(tracks, pageSize);
   const pageCount = pages.length;
@@ -45,6 +47,15 @@ function TopSongsCarousel({
   useEffect(() => {
     viewportRef.current?.scrollTo({ left: 0, behavior: "auto" });
   }, [pageCount]);
+
+  useEffect(
+    () => () => {
+      if (scrollEndTimeoutRef.current !== null) {
+        window.clearTimeout(scrollEndTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   const scrollToPage = (pageIndex: number) => {
     const viewport = viewportRef.current;
@@ -62,24 +73,65 @@ function TopSongsCarousel({
   };
 
   return (
-    <div
-      role="region"
-      aria-roledescription="carousel"
-      aria-label="Top songs"
-      className={className}
-    >
+    <div className={`space-y-4 ${className}`}>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h2
+          id={headingId}
+          className="text-lg font-semibold text-foreground"
+        >
+          Top Songs
+        </h2>
+        {pageCount > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Previous top songs page"
+              disabled={currentPage === 0}
+              onClick={() => scrollToPage(currentPage - 1)}
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span
+              aria-live="polite"
+              className="min-w-16 text-center text-xs text-muted"
+            >
+              {currentPage + 1} / {pageCount}
+            </span>
+            <button
+              type="button"
+              aria-label="Next top songs page"
+              disabled={currentPage >= pageCount - 1}
+              onClick={() => scrollToPage(currentPage + 1)}
+              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+
       <div
+        role="region"
+        aria-roledescription="carousel"
+        aria-labelledby={headingId}
         ref={viewportRef}
         tabIndex={0}
         onScroll={(event) => {
           const viewport = event.currentTarget;
-          if (viewport.clientWidth === 0) return;
-          const nextPage = Math.round(
-            viewport.scrollLeft / viewport.clientWidth,
-          );
-          setActivePage((currentPage) =>
-            currentPage === nextPage ? currentPage : nextPage,
-          );
+          if (scrollEndTimeoutRef.current !== null) {
+            window.clearTimeout(scrollEndTimeoutRef.current);
+          }
+          scrollEndTimeoutRef.current = window.setTimeout(() => {
+            scrollEndTimeoutRef.current = null;
+            if (viewport.clientWidth === 0) return;
+            const nextPage = Math.round(
+              viewport.scrollLeft / viewport.clientWidth,
+            );
+            setActivePage((currentPage) =>
+              currentPage === nextPage ? currentPage : nextPage,
+            );
+          }, 120);
         }}
         className="scrollbar-hidden snap-x snap-mandatory overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
@@ -109,37 +161,6 @@ function TopSongsCarousel({
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="mt-3 flex min-h-11 items-center justify-center">
-        {pageCount > 1 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Previous top songs page"
-              disabled={currentPage === 0}
-              onClick={() => scrollToPage(currentPage - 1)}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <span
-              aria-live="polite"
-              className="min-w-16 text-center text-xs text-muted"
-            >
-              {currentPage + 1} / {pageCount}
-            </span>
-            <button
-              type="button"
-              aria-label="Next top songs page"
-              disabled={currentPage >= pageCount - 1}
-              onClick={() => scrollToPage(currentPage + 1)}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -307,21 +328,17 @@ export function HomeClient() {
         )}
       </section>
 
-      <section aria-labelledby="top-songs-heading" className="space-y-4">
-        <h2
-          id="top-songs-heading"
-          className="text-lg font-semibold text-foreground"
-        >
-          Top Songs
-        </h2>
-
+      <section aria-label="Top Songs" className="space-y-4">
         {isLoading ? (
           <>
+            <h2 className="text-lg font-semibold text-foreground">
+              Top Songs
+            </h2>
             <div
               aria-hidden="true"
-              className="grid grid-cols-1 grid-rows-[repeat(6,4rem)] gap-3 sm:hidden"
+              className="grid grid-cols-1 grid-rows-[repeat(4,4rem)] gap-3 sm:hidden"
             >
-              {Array.from({ length: 6 }, (_, index) => (
+              {Array.from({ length: 4 }, (_, index) => (
                 <div
                   key={index}
                   className="h-16 animate-pulse rounded-xl border border-border/50 bg-surface/60"
@@ -341,23 +358,28 @@ export function HomeClient() {
             </div>
           </>
         ) : isError || topSongs.length === 0 ? (
-          <EmptyState
-            icon={Sparkles}
-            title="Top songs unavailable offline"
-            description="Start the API server or use Search to discover tracks when online."
-          />
+          <>
+            <h2 className="text-lg font-semibold text-foreground">
+              Top Songs
+            </h2>
+            <EmptyState
+              icon={Sparkles}
+              title="Top songs unavailable offline"
+              description="Start the API server or use Search to discover tracks when online."
+            />
+          </>
         ) : (
           <>
             <TopSongsCarousel
               tracks={topSongs}
-              pageSize={6}
-              gridClassName="grid-cols-1 grid-rows-[repeat(6,4rem)]"
+              pageSize={4}
+              gridClassName="grid-cols-1 grid-rows-[repeat(4,4rem)]"
               className="sm:hidden"
             />
             <TopSongsCarousel
               tracks={topSongs}
               pageSize={9}
-              gridClassName="grid-cols-3 grid-rows-[repeat(3,4rem)]"
+              gridClassName="grid-flow-col grid-cols-3 grid-rows-[repeat(3,4rem)]"
               className="hidden sm:block"
             />
           </>

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ShieldCheck, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
